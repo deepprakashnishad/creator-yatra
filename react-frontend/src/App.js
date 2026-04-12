@@ -4,7 +4,7 @@
  * Root component with routing configuration
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -21,9 +21,18 @@ import CompetitionSubmissionsPage from './pages/CompetitionSubmissionsPage';
 import ReelViewerPage from './pages/ReelViewerPage';
 import CreateCompetitionPage from './pages/CreateCompetitionPage';
 import AdminRolesPage from './pages/AdminRolesPage';
+import favicon from './assets/images/favicon.ico';
 import './App.css';
 
 function App() {
+  useEffect(() => {
+    const iconLinks = document.querySelectorAll("link[rel='icon'], link[rel='shortcut icon']");
+
+    iconLinks.forEach((link) => {
+      link.setAttribute('href', favicon);
+    });
+  }, []);
+
   return (
     <AuthProvider>
       <Router>
