@@ -21,6 +21,17 @@
   font-weight: 600;
 }
 
+.brand-home-button {
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.brand-home-button:hover h2 {
+  color: #5568d3;
+}
+
 .nav-user {
   display: flex;
   align-items: center;
@@ -244,6 +255,70 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+.profile-actions-row {
+  margin-top: 8px;
+}
+
+.inline-success-message,
+.inline-error-message {
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.inline-success-message {
+  background: #ecfdf3;
+  border: 1px solid #a7f3d0;
+  color: #166534;
+}
+
+.inline-error-message {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+.change-password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.form-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-field-group label {
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.form-field-group input {
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.form-field-group input:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.12);
+}
+
+.form-field-group input:disabled {
+  background: #f3f4f6;
+  cursor: not-allowed;
 }
 
 /* Card Actions */

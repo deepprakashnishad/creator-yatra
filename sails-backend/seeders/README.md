@@ -11,6 +11,7 @@ seeders/
 ├── permission.seeder.js      # Permission seeder
 ├── role.seeder.js           # Role seeder
 ├── role-permission.seeder.js # Role-Permission mapping
+├── user-basic.seeder.js     # Minimal user seeder (admin + creator)
 ├── user.seeder.js           # User seeder
 └── competition.seeder.js    # Competition seeder (50 test competitions)
 └── submission.seeder.js     # Submission seeder (mixed scenarios)
@@ -34,6 +35,7 @@ cd seeders && node index.js
 node seeders/index.js permission
 node seeders/index.js role
 node seeders/index.js rolePermission
+node seeders/index.js userBasic
 node seeders/index.js competition
 node seeders/index.js submission
 ```

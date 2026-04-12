@@ -7,7 +7,9 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import AppNavbar from '../components/AppNavbar';
 import PermissionGuard from '../components/PermissionGuard';
+import authService from '../services/authService';
 import healthService from '../services/healthService';
 import './DashboardPage.css';
 
@@ -15,6 +17,13 @@ const DashboardPage = () => {
   const { user, roles, permissions, logout, hasRole } = useAuth();
   const navigate = useNavigate();
   const [serverHealth, setServerHealth] = useState(null);
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordMessage, setPasswordMessage] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordLoading, setPasswordLoading] = useState(false);
   const userIsAdmin = hasRole('admin');
 
   useEffect(() => {
@@ -46,26 +55,53 @@ const DashboardPage = () => {
     }
   };
 
+  const handleChangePassword = async (event) => {
+    event.preventDefault();
+    setPasswordError('');
+    setPasswordMessage('');
+
+    if (!oldPassword || !newPassword || !confirmPassword) {
+      setPasswordError('Please fill in current password, new password, and confirm password.');
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New password and confirm password do not match.');
+      return;
+    }
+
+    try {
+      setPasswordLoading(true);
+      const response = await authService.changePassword(oldPassword, newPassword);
+      setPasswordMessage(response.message || 'Password updated successfully.');
+      setOldPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowChangePassword(false);
+    } catch (error) {
+      setPasswordError(
+        error.response?.data?.error ||
+        error.response?.data?.message ||
+        'Unable to change password right now.'
+      );
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
+
+  const navigationItems = [
+    { label: 'Dashboard', to: '/dashboard', isActive: true },
+    { label: 'Competitions', to: '/competitions', isActive: false }
+  ];
+
   return (
     <div className="dashboard-page">
-      <nav className="dashboard-nav">
-        <div className="nav-brand">
-          <h2>Creator Yatra</h2>
-        </div>
-        <div className="nav-user">
-          {user?.profileImage && (
-            <img 
-              src={user.profileImage} 
-              alt="Profile" 
-              className="user-avatar"
-            />
-          )}
-          <span>Welcome, {user?.name || user?.email || 'User'}</span>
-          <button onClick={handleLogout} className="logout-button">
-            Logout
-          </button>
-        </div>
-      </nav>
+      <AppNavbar
+        user={user}
+        onLogout={handleLogout}
+        navigationItems={navigationItems}
+        brandTo="/dashboard"
+      />
 
       <div className="dashboard-content">
         <div className="dashboard-header">
@@ -116,6 +152,79 @@ const DashboardPage = () => {
                   <div className="info-item">
                     <span className="verified-badge">✓ Email Verified</span>
                   </div>
+                )}
+
+                <div className="profile-actions-row">
+                  <button
+                    type="button"
+                    className="action-button"
+                    onClick={() => {
+                      setShowChangePassword((currentValue) => !currentValue);
+                      setPasswordError('');
+                      setPasswordMessage('');
+                    }}
+                  >
+                    {showChangePassword ? 'Cancel Password Change' : 'Change Password'}
+                  </button>
+                </div>
+
+                {passwordMessage && (
+                  <div className="inline-success-message" role="status">
+                    {passwordMessage}
+                  </div>
+                )}
+
+                {passwordError && (
+                  <div className="inline-error-message" role="alert">
+                    {passwordError}
+                  </div>
+                )}
+
+                {showChangePassword && (
+                  <form className="change-password-form" onSubmit={handleChangePassword}>
+                    <div className="form-field-group">
+                      <label htmlFor="oldPassword">Current Password</label>
+                      <input
+                        type="password"
+                        id="oldPassword"
+                        value={oldPassword}
+                        onChange={(event) => setOldPassword(event.target.value)}
+                        autoComplete="current-password"
+                        disabled={passwordLoading}
+                        required
+                      />
+                    </div>
+
+                    <div className="form-field-group">
+                      <label htmlFor="newPassword">New Password</label>
+                      <input
+                        type="password"
+                        id="newPassword"
+                        value={newPassword}
+                        onChange={(event) => setNewPassword(event.target.value)}
+                        autoComplete="new-password"
+                        disabled={passwordLoading}
+                        required
+                      />
+                    </div>
+
+                    <div className="form-field-group">
+                      <label htmlFor="confirmPassword">Confirm New Password</label>
+                      <input
+                        type="password"
+                        id="confirmPassword"
+                        value={confirmPassword}
+                        onChange={(event) => setConfirmPassword(event.target.value)}
+                        autoComplete="new-password"
+                        disabled={passwordLoading}
+                        required
+                      />
+                    </div>
+
+                    <button type="submit" className="action-button primary" disabled={passwordLoading}>
+                      {passwordLoading ? 'Updating Password...' : 'Update Password'}
+                    </button>
+                  </form>
                 )}
               </div>
             </div>

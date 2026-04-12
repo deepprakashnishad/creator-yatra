@@ -70,6 +70,18 @@ module.exports = {
       allowNull: true
     },
 
+    // Password reset token (hashed)
+    resetPasswordToken: {
+      type: 'string',
+      allowNull: true
+    },
+
+    // Password reset expiry timestamp
+    resetPasswordExpiresAt: {
+      type: 'number',
+      allowNull: true
+    },
+
     // User roles (many-to-many through UserRole)
     roles: {
       collection: 'userrole',
@@ -89,7 +101,7 @@ module.exports = {
 
   // Custom toJSON to exclude password from responses
   customToJSON: function() {
-    return _.omit(this, ['password']);
+    return _.omit(this, ['password', 'resetPasswordToken', 'resetPasswordExpiresAt']);
   }
 
 };

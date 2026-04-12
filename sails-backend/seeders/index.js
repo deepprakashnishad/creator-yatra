@@ -6,10 +6,15 @@
  * Or import and use in bootstrap.js
  */
 
+const fs = require('fs');
+const path = require('path');
+const dotenv = require('dotenv');
+
 const seeders = {
   permission: require('./permission.seeder'),
   role: require('./role.seeder'),
   rolePermission: require('./role-permission.seeder'),
+  userBasic: require('./user-basic.seeder'),
   user: require('./user.seeder'),
   competition: require('./competition.seeder'),
   submission: require('./submission.seeder'),
@@ -240,6 +245,8 @@ module.exports = {
 
 // If run directly from command line
 if (require.main === module) {
+  loadSeederEnvironment();
+
   // Bootstrap Sails to get access to models
   const sailsApp = require('sails');
 
@@ -280,14 +287,20 @@ if (require.main === module) {
       const command = args[0];
       const seederName = args[1];
 
+      if (process.env.MONGODB_URI) {
+        console.warn(`Seeder DB: ${maskMongoUri(process.env.MONGODB_URI)}`);
+      } else {
+        console.warn('Seeder DB: using fallback from config/datastores.js');
+      }
+
       if (command === 'clear') {
         // Clear all or specific seeder
         await module.exports.clearAll({
           only: seederName ? [seederName] : null
         });
-      } else if (seederName) {
-        // Run specific seeder
-        await module.exports.runSeeder(seederName);
+      } else if (command) {
+        // Run specific seeder when a single argument is passed.
+        await module.exports.runSeeder(command);
       } else {
         // Run all seeders
         await module.exports.runAll();
@@ -307,4 +320,46 @@ if (require.main === module) {
       });
     }
   });
+}
+
+function loadSeederEnvironment() {
+  const backendRoot = path.resolve(__dirname, '..');
+  const explicitEnvFile = process.env.ENV_FILE;
+  const candidateEnvFiles = [];
+
+  if (explicitEnvFile) {
+    candidateEnvFiles.push(explicitEnvFile);
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    candidateEnvFiles.push('.env.prod', '.env.production');
+  }
+
+  candidateEnvFiles.push('.env');
+
+  for (const candidate of candidateEnvFiles) {
+    const resolvedPath = path.isAbsolute(candidate)
+      ? candidate
+      : path.join(backendRoot, candidate);
+
+    if (fs.existsSync(resolvedPath)) {
+      dotenv.config({ path: resolvedPath });
+      return;
+    }
+  }
+}
+
+function maskMongoUri(uri) {
+  if (!uri || typeof uri !== 'string') {
+    return 'unknown';
+  }
+
+  const match = uri.match(/^(mongodb(?:\+srv)?:\/\/)([^@]+@)?([^/?]+)/i);
+  if (!match) {
+    return 'configured (masked)';
+  }
+
+  const protocol = match[1] || 'mongodb://';
+  const host = match[3] || 'unknown-host';
+  return `${protocol}***@${host}`;
 }

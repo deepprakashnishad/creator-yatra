@@ -9,6 +9,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import authService from '../services/authService';
 import InstallButton from '../components/InstallButton';
+import LegalFooter from '../components/LegalFooter';
 import './LoginPage.css';
 
 const RegisterPage = () => {
@@ -174,6 +175,7 @@ const RegisterPage = () => {
           <p>
             Already have an account? <Link to="/login">Sign in</Link>
           </p>
+          <LegalFooter />
         </div>
 
         <div className="install-section">

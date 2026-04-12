@@ -1,0 +1,127 @@
+.app-navbar {
+  background: #01000a;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid rgba(132, 147, 255, 0.25);
+  padding: 5px 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+.app-navbar-brand-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.app-navbar-brand-logo {
+  display: block;
+  height: 64px;
+  width: auto;
+  object-fit: contain;
+}
+
+.app-navbar-brand-button:hover .app-navbar-brand-logo {
+  opacity: 0.9;
+}
+
+.app-navbar-brand-text {
+  color: #edf0ff;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.app-navbar-links {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.app-navbar-link {
+  background: none;
+  border: none;
+  color: #cfd6ff;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 8px 16px;
+  border-radius: 6px;
+  transition: all 0.2s;
+}
+
+.app-navbar-link:hover {
+  background-color: rgba(132, 147, 255, 0.18);
+  color: #ffffff;
+}
+
+.app-navbar-link.active {
+  background-color: #5b6de6;
+  color: white;
+}
+
+.app-navbar-user {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.app-navbar-user span {
+  color: #edf0ff;
+  font-size: 14px;
+}
+
+.app-navbar-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #94a3ff;
+}
+
+.app-navbar-logout-button {
+  background-color: #5b6de6;
+  color: white;
+  border: none;
+  padding: 8px 20px;
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.3s;
+}
+
+.app-navbar-logout-button:hover {
+  background-color: #6f80f0;
+}
+
+@media (max-width: 768px) {
+  .app-navbar {
+    padding: 15px 20px;
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  .app-navbar-brand-logo {
+    height: 36px;
+  }
+
+  .app-navbar-brand-text {
+    display: none;
+  }
+
+  .app-navbar-user {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .app-navbar-links {
+    justify-content: center;
+    gap: 10px;
+  }
+}

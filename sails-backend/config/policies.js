@@ -26,6 +26,18 @@ module.exports.policies = {
     '*': true
   },
 
+  AuthController: {
+    google: true,
+    googleCallback: true,
+    login: true,
+    register: true,
+    forgotPassword: true,
+    resetPassword: true,
+    me: ['isAuthenticated'],
+    logout: ['isAuthenticated'],
+    changePassword: ['isAuthenticated']
+  },
+
   CompetitionController: {
     list: ['isAuthenticated'],
     findOne: ['isAuthenticated'],

@@ -7,6 +7,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import AppNavbar from '../components/AppNavbar';
 import { useAuth } from '../context/AuthContext';
 import competitionService from '../services/competitionService';
 import './CompetitionSubmissionsPage.css';
@@ -14,7 +15,7 @@ import './CompetitionSubmissionsPage.css';
 const CompetitionSubmissionsPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
 
   const [competition, setCompetition] = useState(null);
   const [submissions, setSubmissions] = useState([]);
@@ -72,6 +73,20 @@ const CompetitionSubmissionsPage = () => {
     }
   };
 
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } finally {
+      navigate('/login');
+    }
+  };
+
+  const navigationItems = [
+    { label: 'Back to Competitions', to: '/competitions', isActive: false },
+    { label: 'Competition Details', to: `/competitions/${id}`, isActive: false },
+    { label: 'Dashboard', to: '/dashboard', isActive: false }
+  ];
+
   if (loading) {
     return (
       <div className="competition-submissions-page">
@@ -104,19 +119,12 @@ const CompetitionSubmissionsPage = () => {
 
   return (
     <div className="competition-submissions-page">
-      <nav className="submissions-nav">
-        <button type="button" className="submissions-nav-button" onClick={() => navigate('/competitions')}>
-          Back to Competitions
-        </button>
-        <div className="submissions-nav-actions">
-          <button type="button" className="submissions-nav-button" onClick={() => navigate(`/competitions/${id}`)}>
-            Competition Details
-          </button>
-          <button type="button" className="submissions-nav-button" onClick={() => navigate('/dashboard')}>
-            Dashboard
-          </button>
-        </div>
-      </nav>
+      <AppNavbar
+        user={user}
+        onLogout={handleLogout}
+        navigationItems={navigationItems}
+        brandTo="/dashboard"
+      />
 
       <div className="submissions-content">
         <header className="submissions-header">

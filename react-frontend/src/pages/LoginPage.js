@@ -9,6 +9,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import authService from '../services/authService';
 import InstallButton from '../components/InstallButton';
+import LegalFooter from '../components/LegalFooter';
 import './LoginPage.css';
 
 const LoginPage = () => {
@@ -139,6 +140,11 @@ const LoginPage = () => {
                 )}
               </button>
             </div>
+            <div className="form-helper-row">
+              <Link to="/reset-password" className="text-link-button">
+                Reset password
+              </Link>
+            </div>
           </div>
 
           <button 
@@ -171,6 +177,7 @@ const LoginPage = () => {
 
         <div className="login-footer">
           <p>Don't have an account? <Link to="/register">Sign up</Link></p>
+          <LegalFooter />
         </div>
 
         <div className="install-section">

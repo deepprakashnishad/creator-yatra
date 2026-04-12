@@ -6,6 +6,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import AppNavbar from '../components/AppNavbar';
 import { useAuth } from '../context/AuthContext';
 import PermissionGuard from '../components/PermissionGuard';
 import competitionService from '../services/competitionService';
@@ -186,6 +187,11 @@ const CompetitionListPage = () => {
     navigate('/login');
   };
 
+  const navigationItems = [
+    { label: 'Dashboard', to: '/dashboard', isActive: false },
+    { label: 'Competitions', to: '/competitions', isActive: true }
+  ];
+
   const getStatusBadgeClass = (status) => {
     const statusMap = {
       draft: 'status-draft',
@@ -207,26 +213,12 @@ const CompetitionListPage = () => {
 
   return (
     <div className="competition-list-page">
-      {/* Navigation */}
-      <nav className="competition-nav">
-        <div className="nav-brand">
-          <h2>Creator Yatra</h2>
-        </div>
-        <div className="nav-links">
-          <button onClick={() => navigate('/dashboard')} className="nav-link">
-            Dashboard
-          </button>
-          <button onClick={() => navigate('/competitions')} className="nav-link active">
-            Competitions
-          </button>
-        </div>
-        <div className="nav-user">
-          <span>Welcome, {user?.name || user?.email}</span>
-          <button onClick={handleLogout} className="logout-button">
-            Logout
-          </button>
-        </div>
-      </nav>
+      <AppNavbar
+        user={user}
+        onLogout={handleLogout}
+        navigationItems={navigationItems}
+        brandTo="/dashboard"
+      />
 
       {/* Page Content */}
       <div className="competition-content">

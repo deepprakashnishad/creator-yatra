@@ -7,6 +7,8 @@
 
 const passport = require('passport');
 
+const PASSWORD_RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
+
 module.exports = {
 
   /**
@@ -212,6 +214,188 @@ module.exports = {
       return res.serverError({
         message: 'An unexpected error occurred during registration. Please try again.',
         error: 'An unexpected error occurred during registration. Please try again.'
+      });
+    }
+  },
+
+  /**
+   * Request password reset
+   * POST /api/auth/forgot-password
+   *
+   * Body: { email }
+   */
+  forgotPassword: async function(req, res) {
+    try {
+      const { email } = req.body;
+
+      if (!email) {
+        return res.badRequest({
+          error: 'Email is required'
+        });
+      }
+
+      const user = await sails.models.user.findOne({ email });
+      const genericResponse = {
+        success: true,
+        message: 'If an account exists for that email, a password reset link has been generated.'
+      };
+
+      if (!user) {
+        return res.ok(genericResponse);
+      }
+
+      const rawToken = AuthService.generatePasswordResetToken();
+      const hashedToken = AuthService.hashResetToken(rawToken);
+      const expiresAt = Date.now() + PASSWORD_RESET_TOKEN_TTL_MS;
+      const frontendBaseUrl = sails.config.custom.frontendUrl || process.env.FRONTEND_URL || 'http://localhost:3000';
+      const resetUrl = `${frontendBaseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
+
+      await sails.models.user.updateOne({ id: user.id }).set({
+        resetPasswordToken: hashedToken,
+        resetPasswordExpiresAt: expiresAt
+      });
+
+      sails.log.info(`Password reset requested for ${email}. Reset URL: ${resetUrl}`);
+
+      return res.ok({
+        ...genericResponse,
+        resetToken: rawToken,
+        resetUrl,
+        expiresAt
+      });
+    } catch (error) {
+      sails.log.error('Forgot password error:', error);
+      return res.serverError({
+        error: 'An error occurred while creating the reset link.'
+      });
+    }
+  },
+
+  /**
+   * Reset password using token
+   * POST /api/auth/reset-password
+   *
+   * Body: { token, password }
+   */
+  resetPassword: async function(req, res) {
+    try {
+      const { token, password } = req.body;
+
+      if (!token || !password) {
+        return res.badRequest({
+          error: 'Token and new password are required'
+        });
+      }
+
+      if (String(password).length < 6) {
+        return res.badRequest({
+          error: 'Password must be at least 6 characters long.'
+        });
+      }
+
+      const hashedToken = AuthService.hashResetToken(token);
+      const user = await sails.models.user.findOne({
+        resetPasswordToken: hashedToken,
+        resetPasswordExpiresAt: { '>=': Date.now() }
+      });
+
+      if (!user) {
+        return res.badRequest({
+          error: 'This password reset link is invalid or has expired.'
+        });
+      }
+
+      const hashedPassword = await AuthService.hashPassword(password);
+
+      await sails.models.user.updateOne({ id: user.id }).set({
+        password: hashedPassword,
+        resetPasswordToken: null,
+        resetPasswordExpiresAt: null
+      });
+
+      return res.ok({
+        success: true,
+        message: 'Password reset successful. You can now sign in with your new password.'
+      });
+    } catch (error) {
+      sails.log.error('Reset password error:', error);
+      return res.serverError({
+        error: 'An error occurred while resetting the password.'
+      });
+    }
+  },
+
+  /**
+   * Change password for authenticated user
+   * POST /api/auth/change-password
+   *
+   * Body: { oldPassword, newPassword }
+   */
+  changePassword: async function(req, res) {
+    try {
+      const { oldPassword, newPassword } = req.body;
+
+      if (!req.user?.id) {
+        return res.unauthorized({
+          error: 'Authentication required'
+        });
+      }
+
+      if (!oldPassword || !newPassword) {
+        return res.badRequest({
+          error: 'Current password and new password are required.'
+        });
+      }
+
+      if (String(newPassword).length < 6) {
+        return res.badRequest({
+          error: 'New password must be at least 6 characters long.'
+        });
+      }
+
+      if (oldPassword === newPassword) {
+        return res.badRequest({
+          error: 'New password must be different from your current password.'
+        });
+      }
+
+      const user = await sails.models.user.findOne({ id: req.user.id });
+
+      if (!user) {
+        return res.notFound({
+          error: 'User not found'
+        });
+      }
+
+      if (!user.password || user.password === 'OAUTH_USER') {
+        return res.badRequest({
+          error: 'This account uses Google sign-in and does not support password change with current password.'
+        });
+      }
+
+      const isPasswordValid = await AuthService.comparePassword(oldPassword, user.password);
+      if (!isPasswordValid) {
+        return res.badRequest({
+          error: 'Current password is incorrect.'
+        });
+      }
+
+      const hashedPassword = await AuthService.hashPassword(newPassword);
+
+      await sails.models.user.updateOne({ id: user.id }).set({
+        password: hashedPassword,
+        resetPasswordToken: null,
+        resetPasswordExpiresAt: null
+      });
+
+      return res.ok({
+        success: true,
+        message: 'Password updated successfully.'
+      });
+    } catch (error) {
+      sails.log.error('Change password error:', error);
+      return res.serverError({
+        error: 'An error occurred while changing password.'
       });
     }
   },

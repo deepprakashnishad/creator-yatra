@@ -63,6 +63,25 @@ module.exports = {
   comparePassword: async function(password, hash) {
     const bcrypt = require('bcrypt');
     return await bcrypt.compare(password, hash);
+  },
+
+  /**
+   * Generate a random password reset token
+   * @returns {string} Raw token
+   */
+  generatePasswordResetToken: function() {
+    const crypto = require('crypto');
+    return crypto.randomBytes(32).toString('hex');
+  },
+
+  /**
+   * Hash password reset token before storing it
+   * @param {string} token - Raw token
+   * @returns {string} Hashed token
+   */
+  hashResetToken: function(token) {
+    const crypto = require('crypto');
+    return crypto.createHash('sha256').update(token).digest('hex');
   }
 
 };

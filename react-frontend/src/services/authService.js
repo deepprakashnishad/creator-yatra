@@ -111,6 +111,44 @@ const authService = {
   },
 
   /**
+   * Request a password reset token for an email address
+   * @param {string} email - User email
+   * @returns {Promise<Object>} Reset token payload
+   */
+  requestPasswordReset: async (email) => {
+    const response = await api.post('/auth/forgot-password', { email });
+    return response.data;
+  },
+
+  /**
+   * Reset password using token
+   * @param {string} token - Password reset token
+   * @param {string} password - New password
+   * @returns {Promise<Object>} Reset result
+   */
+  resetPassword: async (token, password) => {
+    const response = await api.post('/auth/reset-password', {
+      token,
+      password,
+    });
+    return response.data;
+  },
+
+  /**
+   * Change password for authenticated user using current password
+   * @param {string} oldPassword - Current password
+   * @param {string} newPassword - New password
+   * @returns {Promise<Object>} Update result
+   */
+  changePassword: async (oldPassword, newPassword) => {
+    const response = await api.post('/auth/change-password', {
+      oldPassword,
+      newPassword,
+    });
+    return response.data;
+  },
+
+  /**
    * Logout user
    * @returns {Promise} Logout response
    */

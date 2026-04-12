@@ -25,6 +25,9 @@ module.exports.routes = {
   // Auth routes
   'POST /api/auth/login': 'AuthController.login',
   'POST /api/auth/register': 'AuthController.register',
+  'POST /api/auth/forgot-password': 'AuthController.forgotPassword',
+  'POST /api/auth/reset-password': 'AuthController.resetPassword',
+  'POST /api/auth/change-password': 'AuthController.changePassword',
   'POST /api/auth/logout': 'AuthController.logout',
   'GET /api/auth/me': 'AuthController.me',
   
