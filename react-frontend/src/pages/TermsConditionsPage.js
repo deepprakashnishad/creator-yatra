@@ -88,7 +88,7 @@ const TermsConditionsPage = () => {
         <section>
           <h2>9. Contact</h2>
           <p>
-            For legal or terms-related questions, contact us at <a href="mailto:legal@reelo.app">legal@reelo.app</a>.
+            For legal or terms-related questions, contact us at <a href="mailto:legal@reelo.co.in">legal@reelo.co.in</a>.
           </p>
         </section>
 

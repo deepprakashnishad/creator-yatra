@@ -79,7 +79,7 @@ const PrivacyPolicyPage = () => {
         <section>
           <h2>8. Contact</h2>
           <p>
-            For privacy questions, contact us at <a href="mailto:privacy@reelo.app">privacy@reelo.app</a>.
+            For privacy questions, contact us at <a href="mailto:privacy@reelo.co.in">privacy@reelo.co.in</a>.
           </p>
         </section>
 
