@@ -1,0 +1,33 @@
+.submission-type-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.submission-type-selector label {
+  color: #1f2937;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.submission-type-selector select {
+  padding: 12px 14px;
+  border: 2px solid #e5e7eb;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.submission-type-selector select:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.submission-type-selector .field-error {
+  border-color: #dc2626;
+}
+
+.field-error-text {
+  color: #b91c1c;
+  font-size: 12px;
+}

@@ -1,0 +1,24 @@
+.error-message-list {
+  background: #fff1f2;
+  border: 1px solid #fda4af;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.error-list-title {
+  margin: 0 0 8px 0;
+  color: #9f1239;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.error-message-list ul {
+  margin: 0;
+  padding-left: 20px;
+  color: #881337;
+}
+
+.error-message-list li {
+  margin: 4px 0;
+  font-size: 13px;
+}

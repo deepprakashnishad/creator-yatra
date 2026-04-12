@@ -1,0 +1,47 @@
+{
+  "name": "creator-yatra-backend",
+  "version": "1.0.0",
+  "description": "SailsJS API backend for Creator Yatra with MongoDB",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "nodemon app.js",
+    "debug": "node --inspect app.js",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "seed": "node seeders/index.js",
+    "seed:permission": "node seeders/index.js permission",
+    "seed:role": "node seeders/index.js role",
+    "seed:role-permission": "node seeders/index.js rolePermission",
+    "seed:user": "node seeders/index.js user",
+    "seed:clear": "node seeders/index.js clear"
+  },
+  "keywords": [
+    "sails",
+    "api",
+    "mongodb"
+  ],
+  "dependencies": {
+    "@sailshq/connect-redis": "^3.2.1",
+    "@sailshq/lodash": "^3.10.4",
+    "axios": "^1.15.0",
+    "bcrypt": "^5.1.0",
+    "dotenv": "^16.0.3",
+    "grunt": "^1.5.3",
+    "jsonwebtoken": "^9.0.0",
+    "node-cron": "^4.2.1",
+    "passport": "^0.7.0",
+    "passport-google-oauth20": "^2.0.0",
+    "sails": "^1.5.0",
+    "sails-hook-orm": "^4.0.3",
+    "sails-mongo": "^2.0.0"
+  },
+  "devDependencies": {
+    "eslint": "^8.0.0",
+    "nodemon": "^2.0.20"
+  },
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}

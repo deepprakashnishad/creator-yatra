@@ -1,0 +1,46 @@
+.media-source-grid-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr auto auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.media-source-grid-row input,
+.media-source-grid-row select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #101828;
+  background: #ffffff;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.media-source-grid-row select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #475467 50%), linear-gradient(135deg, #475467 50%, transparent 50%);
+  background-position: calc(100% - 16px) calc(50% - 3px), calc(100% - 10px) calc(50% - 3px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+  padding-right: 30px;
+}
+
+.media-source-grid-row input:focus,
+.media-source-grid-row select:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.media-source-grid-row input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #0f766e;
+}
+
+@media (max-width: 900px) {
+  .media-source-grid-row {
+    grid-template-columns: 1fr;
+  }
+}

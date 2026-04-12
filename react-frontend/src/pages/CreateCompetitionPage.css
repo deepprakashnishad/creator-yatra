@@ -1,0 +1,105 @@
+.create-competition-page .dashboard-card {
+  border: 1px solid #e4e7ec;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(16, 24, 40, 0.06);
+}
+
+.create-competition-page .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.create-competition-page .form-group label {
+  color: #1d2939;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.create-competition-page .form-group input,
+.create-competition-page .form-group textarea,
+.create-competition-page .form-group select {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #101828;
+  background: #ffffff;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.create-competition-page .form-group select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #475467 50%), linear-gradient(135deg, #475467 50%, transparent 50%);
+  background-position: calc(100% - 18px) calc(50% - 3px), calc(100% - 12px) calc(50% - 3px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+  padding-right: 34px;
+}
+
+.create-competition-page .form-group input:focus,
+.create-competition-page .form-group textarea:focus,
+.create-competition-page .form-group select:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.create-competition-page .hashtag-chip-control {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  background: #ffffff;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.create-competition-page .hashtag-chip-control:focus-within {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.create-competition-page .hashtag-chip-control input {
+  border: none;
+  box-shadow: none;
+  outline: none;
+  min-width: 180px;
+  flex: 1;
+  padding: 6px 4px;
+}
+
+.create-competition-page .hashtag-chip-control input:focus {
+  box-shadow: none;
+  border: none;
+}
+
+.create-competition-page .hashtag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #eef4ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.create-competition-page .remove-chip-button {
+  border: none;
+  background: transparent;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}

@@ -1,0 +1,66 @@
+/**
+ * Policy Mappings
+ * (sails.config.policies)
+ *
+ * Define which policies should be applied to which controllers/actions
+ */
+
+module.exports.policies = {
+
+  /***************************************************************************
+  *                                                                          *
+  * Default policy: Allow all (public access)                               *
+  * Override for specific controllers below                                 *
+  *                                                                          *
+  ***************************************************************************/
+
+  '*': true,
+
+  /***************************************************************************
+  *                                                                          *
+  * Health check: Public access                                             *
+  *                                                                          *
+  ***************************************************************************/
+
+  HealthController: {
+    '*': true
+  },
+
+  CompetitionController: {
+    list: ['isAuthenticated'],
+    findOne: ['isAuthenticated'],
+    create: ['isAuthenticated'],
+    update: ['isAuthenticated'],
+    destroy: ['isAuthenticated'],
+    submit: ['isAuthenticated']
+  },
+
+  SubmissionController: {
+    '*': ['isAuthenticated']
+  }
+
+  /***************************************************************************
+  *                                                                          *
+  * Example: Protect all user routes with authentication                    *
+  *                                                                          *
+  ***************************************************************************/
+
+  // UserController: {
+  //   '*': ['isAuthenticated'],
+  //   'find': true,  // Public access to list users
+  //   'findOne': true  // Public access to view user
+  // }
+
+  /***************************************************************************
+  *                                                                          *
+  * Example: Competition routes                                             *
+  *                                                                          *
+  ***************************************************************************/
+
+  // CompetitionController: {
+  //   '*': ['isAuthenticated'],  // All actions require auth
+  //   'find': true,  // Public access to list competitions
+  //   'findOne': true  // Public access to view competition
+  // }
+
+};

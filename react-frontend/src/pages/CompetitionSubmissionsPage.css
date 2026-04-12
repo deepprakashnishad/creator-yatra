@@ -1,0 +1,266 @@
+/* Competition Submissions Page Styles */
+
+.competition-submissions-page {
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+
+.submissions-nav {
+  background: white;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  padding: 15px 30px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.submissions-nav-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.submissions-nav-button {
+  background: none;
+  border: 1px solid #e1e4e8;
+  color: #444;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 8px 16px;
+  border-radius: 6px;
+  transition: all 0.2s;
+}
+
+.submissions-nav-button:hover {
+  border-color: #667eea;
+  color: #667eea;
+}
+
+.submissions-content {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 30px 20px 40px;
+}
+
+.submissions-header h1 {
+  margin: 0;
+  color: #1f2937;
+}
+
+.submissions-header p {
+  margin: 8px 0 0;
+  color: #4b5563;
+}
+
+.score-hidden-note {
+  margin-top: 10px;
+  color: #92400e;
+  font-weight: 500;
+}
+
+.revalidation-message {
+  margin-top: 8px;
+  color: #1d4ed8;
+  font-weight: 500;
+}
+
+.submissions-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.submission-card {
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  padding: 16px;
+}
+
+.submission-card-own {
+  border-color: #667eea;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.2);
+}
+
+.submission-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.submission-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.submission-number {
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.submission-own-badge {
+  background: #667eea;
+  color: #fff;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.submission-status {
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-valid {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status-invalid {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.status-shortlisted {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.submission-score {
+  color: #374151;
+}
+
+.submission-score.pending {
+  color: #6b7280;
+  font-style: italic;
+}
+
+.submission-user-line {
+  margin-top: 10px;
+  color: #374151;
+  font-size: 14px;
+}
+
+.submission-link {
+  display: inline-block;
+  margin-top: 10px;
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.submission-link:hover {
+  text-decoration: underline;
+}
+
+.submission-details {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.submission-invalid-box {
+  margin-top: 14px;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.submission-invalid-box h4 {
+  margin: 0 0 8px;
+  color: #9a3412;
+  font-size: 14px;
+}
+
+.submission-invalid-box ul {
+  margin: 0;
+  padding-left: 18px;
+  color: #7c2d12;
+}
+
+.submission-fix-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.submission-fix-button {
+  border: none;
+  background: #ea580c;
+  color: white;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.submission-fix-button:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.submission-fix-button.secondary {
+  background: #4f46e5;
+}
+
+.submissions-loading-state,
+.submissions-error-state,
+.submissions-empty-state {
+  text-align: center;
+  padding: 80px 20px;
+}
+
+.submissions-spinner {
+  width: 44px;
+  height: 44px;
+  border: 4px solid #e5e7eb;
+  border-top-color: #667eea;
+  border-radius: 50%;
+  margin: 0 auto 16px;
+  animation: submissions-spin 0.8s linear infinite;
+}
+
+.submissions-error-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+@keyframes submissions-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 768px) {
+  .submissions-nav {
+    padding: 12px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .submissions-nav-actions {
+    justify-content: space-between;
+  }
+}
