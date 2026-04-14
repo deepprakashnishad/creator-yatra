@@ -142,11 +142,8 @@ const SubmissionEntryModal = ({
               }}
               error={inlineValidationErrors.submissionType}
               disabled={submitting}
+              allowedTypes={availableSubmissionTypes}
             />
-
-            {availableSubmissionTypes.length > 0 && (
-              <small className="submission-form-hint">Allowed types: {availableSubmissionTypes.join(', ')}</small>
-            )}
 
             <div className="submission-form-group">
               <label htmlFor="bestMomentTimestamp">Best Moment Timestamp (optional)</label>
@@ -195,7 +192,7 @@ function isValidYouTubeUrl(url) {
     return false;
   }
 
-  return /^(https?:\/\/)?(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)[a-zA-Z0-9_-]{11}.*$/.test(url.trim());
+  return /^(https?:\/\/)?(www\.)?(youtube\.com\/(watch\?v=|embed\/|shorts\/|v\/)|youtu\.be\/)[a-zA-Z0-9_-]{11}.*$/.test(url.trim());
 }
 
 function extractApiValidationErrors(payload) {

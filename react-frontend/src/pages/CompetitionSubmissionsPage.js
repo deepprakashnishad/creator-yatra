@@ -15,7 +15,7 @@ import './CompetitionSubmissionsPage.css';
 const CompetitionSubmissionsPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, logout, isAuthenticated } = useAuth();
 
   const [competition, setCompetition] = useState(null);
   const [submissions, setSubmissions] = useState([]);
@@ -81,11 +81,19 @@ const CompetitionSubmissionsPage = () => {
     }
   };
 
-  const navigationItems = [
-    { label: 'Back to Competitions', to: '/competitions', isActive: false },
-    { label: 'Competition Details', to: `/competitions/${id}`, isActive: false },
-    { label: 'Dashboard', to: '/dashboard', isActive: false }
-  ];
+  const navigationItems = isAuthenticated
+    ? [
+        { label: 'Home', to: '/', isActive: false },
+        { label: 'Back to Competitions', to: '/competitions', isActive: false },
+        { label: 'Competition Details', to: `/competitions/${id}`, isActive: false },
+        { label: 'Dashboard', to: '/dashboard', isActive: false }
+      ]
+    : [
+        { label: 'Home', to: '/', isActive: false },
+        { label: 'Back to Competitions', to: '/competitions', isActive: false },
+        { label: 'Competition Details', to: `/competitions/${id}`, isActive: false },
+        { label: 'Login', to: '/login', isActive: false }
+      ];
 
   if (loading) {
     return (
@@ -121,9 +129,10 @@ const CompetitionSubmissionsPage = () => {
     <div className="competition-submissions-page">
       <AppNavbar
         user={user}
-        onLogout={handleLogout}
+        onLogout={isAuthenticated ? handleLogout : undefined}
         navigationItems={navigationItems}
-        brandTo="/dashboard"
+        brandTo="/"
+        showUserSection={isAuthenticated}
       />
 
       <div className="submissions-content">

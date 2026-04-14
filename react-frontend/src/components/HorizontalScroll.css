@@ -1,0 +1,101 @@
+.horizontal-scroll {
+  position: relative;
+}
+
+.horizontal-scroll-viewport {
+  position: relative;
+  padding-inline: 64px;
+}
+
+.horizontal-scroll-arrow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 58px;
+  border: none;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0);
+  backdrop-filter: blur(4px);
+  color: #6c28f4;
+  font-size: 22px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.horizontal-scroll-arrow:hover {
+  background: rgba(15, 23, 42, 0);
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.18);
+}
+
+.horizontal-scroll-chevron {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.horizontal-scroll-arrow-left {
+  left: 0;
+  /* background: linear-gradient(90deg, rgba(15, 23, 42, 0.1) 0%, rgba(15, 23, 42, 0.1) 100%); */
+}
+
+.horizontal-scroll-arrow-right {
+  right: 0;
+  /* background: linear-gradient(270deg, rgba(15, 23, 42, 0.1) 0%, rgba(15, 23, 42, 0.1) 100%); */
+}
+
+.horizontal-scroll-track {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: stretch;
+  gap: 18px;
+}
+
+.horizontal-scroll-item {
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .horizontal-scroll-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .horizontal-scroll-track {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .horizontal-scroll-viewport {
+    padding-inline: 48px;
+  }
+
+  .horizontal-scroll-arrow {
+    width: 44px;
+    border-radius: 12px;
+    font-size: 18px;
+  }
+
+  .horizontal-scroll-chevron {
+    width: 18px;
+    height: 18px;
+  }
+
+  .horizontal-scroll-arrow-left {
+    left: 0;
+  }
+
+  .horizontal-scroll-arrow-right {
+    right: 0;
+  }
+}

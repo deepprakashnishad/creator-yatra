@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import AppNavbar from '../components/AppNavbar';
 import PermissionGuard from '../components/PermissionGuard';
 import authService from '../services/authService';
+import competitionService from '../services/competitionService';
 import healthService from '../services/healthService';
 import './DashboardPage.css';
 
@@ -24,6 +25,13 @@ const DashboardPage = () => {
   const [passwordMessage, setPasswordMessage] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [passwordLoading, setPasswordLoading] = useState(false);
+  const [videoSummary, setVideoSummary] = useState({
+    loading: true,
+    error: '',
+    totalCount: 0,
+    latestSubmission: null,
+    latestCompetition: null
+  });
   const userIsAdmin = hasRole('admin');
 
   useEffect(() => {
@@ -43,6 +51,71 @@ const DashboardPage = () => {
 
     checkHealth();
   }, [userIsAdmin]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadVideoSummary = async () => {
+      setVideoSummary({
+        loading: true,
+        error: '',
+        totalCount: 0,
+        latestSubmission: null,
+        latestCompetition: null
+      });
+
+      try {
+        const competitions = await fetchAllCompetitions();
+        const submissionPayloads = await Promise.all(
+          competitions.map(async (competition) => {
+            try {
+              const response = await competitionService.getMySubmissions(competition.id);
+              const submissions = Array.isArray(response?.submissions) ? response.submissions : [];
+              return submissions.map((submission) => ({
+                ...submission,
+                competition
+              }));
+            } catch (error) {
+              return [];
+            }
+          })
+        );
+
+        const allSubmissions = submissionPayloads.flat();
+        const latestSubmission = getLatestSubmission(allSubmissions);
+
+        if (!isMounted) {
+          return;
+        }
+
+        setVideoSummary({
+          loading: false,
+          error: '',
+          totalCount: allSubmissions.length,
+          latestSubmission,
+          latestCompetition: latestSubmission?.competition || null
+        });
+      } catch (error) {
+        if (!isMounted) {
+          return;
+        }
+
+        setVideoSummary({
+          loading: false,
+          error: 'Unable to load your video submissions right now.',
+          totalCount: 0,
+          latestSubmission: null,
+          latestCompetition: null
+        });
+      }
+    };
+
+    loadVideoSummary();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -87,6 +160,19 @@ const DashboardPage = () => {
     } finally {
       setPasswordLoading(false);
     }
+  };
+
+  const handleSubmitVideo = () => {
+    navigate('/competitions');
+  };
+
+  const handleViewAllSubmissions = () => {
+    if (videoSummary.latestCompetition?.id) {
+      navigate(`/competitions/${videoSummary.latestCompetition.id}/submissions`);
+      return;
+    }
+
+    navigate('/competitions');
   };
 
   const navigationItems = [
@@ -290,15 +376,56 @@ const DashboardPage = () => {
 
           <div className="dashboard-card">
             <h3>Your Videos</h3>
-            <p className="placeholder-text">Coming soon...</p>
-            
-            {/* Keep these visible; server-side checks still apply on protected APIs. */}
+
+            {videoSummary.loading ? (
+              <p className="placeholder-text">Loading your latest submissions...</p>
+            ) : videoSummary.error ? (
+              <p className="placeholder-text">{videoSummary.error}</p>
+            ) : videoSummary.totalCount === 0 ? (
+              <div className="video-summary-empty">
+                <p className="placeholder-text">You have not submitted any videos yet.</p>
+                <p className="video-summary-subtext">Join an active competition to publish your first entry.</p>
+              </div>
+            ) : (
+              <div className="video-summary-content">
+                <div className="video-summary-stats">
+                  <span className="video-summary-count">{videoSummary.totalCount}</span>
+                  <span className="video-summary-label">total submitted videos</span>
+                </div>
+
+                {getYouTubeEmbedUrl(videoSummary.latestSubmission?.videoUrl) ? (
+                  <div className="dashboard-video-preview">
+                    <iframe
+                      src={getYouTubeEmbedUrl(videoSummary.latestSubmission?.videoUrl)}
+                      title="Latest submitted video"
+                      frameBorder="0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    ></iframe>
+                  </div>
+                ) : (
+                  <p className="video-summary-subtext">Latest video preview is unavailable for this link format.</p>
+                )}
+
+                <div className="video-summary-meta">
+                  <strong>Latest submission</strong>
+                  <span>{formatSubmissionDate(videoSummary.latestSubmission?.submittedAt)}</span>
+                  {videoSummary.latestCompetition?.name && (
+                    <span>Competition: {videoSummary.latestCompetition.name}</span>
+                  )}
+                  {videoSummary.latestSubmission?.status && (
+                    <span>Status: {videoSummary.latestSubmission.status}</span>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="card-actions">
-              <button className="action-button primary">
+              <button className="action-button primary" onClick={handleSubmitVideo}>
                 + Submit Video
               </button>
               
-              <button className="action-button">
+              <button className="action-button" onClick={handleViewAllSubmissions}>
                 View All Submissions
               </button>
             </div>
@@ -350,3 +477,86 @@ const DashboardPage = () => {
 };
 
 export default DashboardPage;
+
+async function fetchAllCompetitions() {
+  const allCompetitions = [];
+  let offset = 0;
+  let hasMore = true;
+
+  while (hasMore) {
+    const response = await competitionService.getAll({ limit: 100, offset });
+    const competitions = Array.isArray(response?.competitions) ? response.competitions : [];
+
+    allCompetitions.push(...competitions);
+    hasMore = Boolean(response?.hasMore);
+    offset += competitions.length;
+
+    if (competitions.length === 0) {
+      hasMore = false;
+    }
+  }
+
+  return allCompetitions;
+}
+
+function getLatestSubmission(submissions) {
+  if (!Array.isArray(submissions) || submissions.length === 0) {
+    return null;
+  }
+
+  return submissions.slice().sort((left, right) => {
+    return Number(right.submittedAt || 0) - Number(left.submittedAt || 0);
+  })[0];
+}
+
+function formatSubmissionDate(timestamp) {
+  if (!timestamp) {
+    return 'Date unavailable';
+  }
+
+  return new Date(timestamp).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  });
+}
+
+function getYouTubeEmbedUrl(urlValue) {
+  const videoId = extractYouTubeVideoId(urlValue);
+  if (!videoId) {
+    return '';
+  }
+
+  return `https://www.youtube.com/embed/${videoId}`;
+}
+
+function extractYouTubeVideoId(urlValue) {
+  if (!urlValue || typeof urlValue !== 'string') {
+    return null;
+  }
+
+  try {
+    const parsedUrl = new URL(urlValue);
+    const host = parsedUrl.hostname.toLowerCase();
+
+    if (host.includes('youtu.be')) {
+      return parsedUrl.pathname.replace(/^\//, '') || null;
+    }
+
+    if (host.includes('youtube.com')) {
+      if (parsedUrl.pathname.startsWith('/shorts/')) {
+        return parsedUrl.pathname.replace('/shorts/', '').split('/')[0] || null;
+      }
+
+      if (parsedUrl.pathname.startsWith('/embed/')) {
+        return parsedUrl.pathname.replace('/embed/', '').split('/')[0] || null;
+      }
+
+      return parsedUrl.searchParams.get('v') || null;
+    }
+  } catch (error) {
+    return null;
+  }
+
+  return null;
+}

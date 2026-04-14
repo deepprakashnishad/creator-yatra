@@ -30,6 +30,33 @@
   height: 20px;
 }
 
+.install-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.install-button--manual {
+  background: #f4f6fb;
+  color: #334155;
+  border: 1px solid #dbe4f3;
+  box-shadow: none;
+}
+
+.install-button--manual:hover {
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+}
+
+.install-help-text {
+  margin: 0;
+  max-width: 320px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
 /* Mobile styles */
 @media (max-width: 768px) {
   .install-button {
@@ -37,5 +64,9 @@
     justify-content: center;
     padding: 12px 20px;
     font-size: 15px;
+  }
+
+  .install-help-text {
+    max-width: 100%;
   }
 }

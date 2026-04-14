@@ -14,6 +14,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
 import TermsConditionsPage from './pages/TermsConditionsPage';
 import AuthCallback from './pages/AuthCallback';
+import HomePage from './pages/HomePage.jsx';
 import DashboardPage from './pages/DashboardPage';
 import CompetitionListPage from './pages/CompetitionListPage';
 import CompetitionDetailPage from './pages/CompetitionDetailPage';
@@ -38,9 +39,6 @@ function App() {
       <Router>
         <div className="App">
           <Routes>
-            {/* Redirect root to login */}
-            <Route path="/" element={<Navigate to="/login" replace />} />
-
             {/* Public routes */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
@@ -48,6 +46,11 @@ function App() {
             <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
             <Route path="/terms-and-conditions" element={<TermsConditionsPage />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
+
+            <Route
+              path="/"
+              element={<HomePage />}
+            />
 
             {/* Protected routes */}
             <Route
@@ -62,43 +65,23 @@ function App() {
             {/* Competition routes */}
             <Route
               path="/competitions"
-              element={
-                <ProtectedRoute>
-                  <CompetitionListPage />
-                </ProtectedRoute>
-              }
+              element={<CompetitionListPage />}
             />
             <Route
               path="/competitions/:id"
-              element={
-                <ProtectedRoute>
-                  <CompetitionDetailPage />
-                </ProtectedRoute>
-              }
+              element={<CompetitionDetailPage />}
             />
             <Route
               path="/competitions/:id/submissions"
-              element={
-                <ProtectedRoute>
-                  <CompetitionSubmissionsPage />
-                </ProtectedRoute>
-              }
+              element={<CompetitionSubmissionsPage />}
             />
             <Route
               path="/reels"
-              element={
-                <ProtectedRoute>
-                  <ReelViewerPage />
-                </ProtectedRoute>
-              }
+              element={<ReelViewerPage />}
             />
             <Route
               path="/reels/:competitionId"
-              element={
-                <ProtectedRoute>
-                  <ReelViewerPage />
-                </ProtectedRoute>
-              }
+              element={<ReelViewerPage />}
             />
             <Route
               path="/competitions/new"
@@ -126,8 +109,8 @@ function App() {
               }
             />
 
-            {/* Catch all - redirect to login */}
-            <Route path="*" element={<Navigate to="/login" replace />} />
+            {/* Catch all - redirect to home */}
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>
       </Router>

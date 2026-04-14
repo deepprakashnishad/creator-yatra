@@ -6,8 +6,9 @@ import './ReelViewerPage.css';
 const COMPETITION_BATCH_SIZE = 8;
 const PREFETCH_ITEM_THRESHOLD = 3;
 const CURATED_SUBMISSIONS_LIMIT = 4;
-const CONTROL_HIDE_DELAY = 2800;
 const SWIPE_HINT_FADE_DELAY = 3800;
+const MOBILE_LONG_PRESS_DELAY = 450;
+const MOBILE_HINT_VISIBLE_MS = 1200;
 
 const ReelViewerPage = () => {
   const { competitionId: routeCompetitionId } = useParams();
@@ -26,8 +27,8 @@ const ReelViewerPage = () => {
     message: '',
     competitionId: null
   });
-  const [controlsVisible, setControlsVisible] = useState(true);
   const [showSwipeHint, setShowSwipeHint] = useState(true);
+  const [mobileHintAction, setMobileHintAction] = useState('');
   const [savedCompetitionIds, setSavedCompetitionIds] = useState(() => {
     try {
       const raw = window.localStorage.getItem('savedChallengeIds');
@@ -48,24 +49,93 @@ const ReelViewerPage = () => {
   const appendInProgressRef = useRef(false);
   const activeCompetitionRef = useRef(null);
   const feedLengthRef = useRef(0);
-  const controlsHideTimerRef = useRef(null);
   const swipeHintTimerRef = useRef(null);
+  const mobileLongPressTimerRef = useRef(null);
+  const mobileHintTimerRef = useRef(null);
+  const iframeRefs = useRef(new Map());
+  const userPausedByIdRef = useRef(new Map());
 
   useEffect(() => {
     feedLengthRef.current = feedItems.length;
   }, [feedItems.length]);
 
-  const showControlsTemporarily = useCallback(() => {
-    setControlsVisible(true);
+  const isMobileViewport = useCallback(() => {
+    return (window.innerWidth || 0) <= 768;
+  }, []);
 
-    if (controlsHideTimerRef.current) {
-      window.clearTimeout(controlsHideTimerRef.current);
+  const showMobileHint = useCallback((actionKey) => {
+    if (!isMobileViewport()) {
+      return;
     }
 
-    controlsHideTimerRef.current = window.setTimeout(() => {
-      setControlsVisible(false);
-    }, CONTROL_HIDE_DELAY);
+    setMobileHintAction(actionKey);
+    if (mobileHintTimerRef.current) {
+      window.clearTimeout(mobileHintTimerRef.current);
+    }
+
+    mobileHintTimerRef.current = window.setTimeout(() => {
+      setMobileHintAction('');
+    }, MOBILE_HINT_VISIBLE_MS);
+  }, [isMobileViewport]);
+
+  const handleIconPressStart = useCallback((actionKey) => {
+    if (!isMobileViewport()) {
+      return;
+    }
+
+    if (mobileLongPressTimerRef.current) {
+      window.clearTimeout(mobileLongPressTimerRef.current);
+    }
+
+    mobileLongPressTimerRef.current = window.setTimeout(() => {
+      showMobileHint(actionKey);
+    }, MOBILE_LONG_PRESS_DELAY);
+  }, [isMobileViewport, showMobileHint]);
+
+  const handleIconPressEnd = useCallback(() => {
+    if (mobileLongPressTimerRef.current) {
+      window.clearTimeout(mobileLongPressTimerRef.current);
+      mobileLongPressTimerRef.current = null;
+    }
   }, []);
+
+  const postPlayerCommand = useCallback((playerId, func, args = []) => {
+    const iframe = iframeRefs.current.get(playerId);
+    if (!iframe || !iframe.contentWindow) {
+      return;
+    }
+
+    iframe.contentWindow.postMessage(
+      JSON.stringify({
+        event: 'command',
+        func,
+        args
+      }),
+      '*'
+    );
+  }, []);
+
+  const syncPlaybackByActiveIndex = useCallback((indexToActivate = activeIndex) => {
+    const activeFeedItem = feedItems[indexToActivate];
+    const activeId = activeFeedItem && activeFeedItem.type !== 'transition' ? activeFeedItem.id : null;
+
+    feedItems.forEach((item) => {
+      if (!item || item.type === 'transition' || !item.videoId) {
+        return;
+      }
+
+      if (item.id === activeId) {
+        const isUserPaused = userPausedByIdRef.current.get(item.id) === true;
+        if (!isUserPaused) {
+          postPlayerCommand(item.id, 'unMute');
+          postPlayerCommand(item.id, 'setVolume', [100]);
+          postPlayerCommand(item.id, 'playVideo');
+        }
+      } else {
+        postPlayerCommand(item.id, 'pauseVideo');
+      }
+    });
+  }, [activeIndex, feedItems, postPlayerCommand]);
 
   const fetchCompetitionBatch = useCallback(async () => {
     if (queueLoadingRef.current || !queueHasMoreRef.current) {
@@ -214,8 +284,6 @@ const ReelViewerPage = () => {
   }, [initializeFeed]);
 
   useEffect(() => {
-    showControlsTemporarily();
-
     if (swipeHintTimerRef.current) {
       window.clearTimeout(swipeHintTimerRef.current);
     }
@@ -225,15 +293,19 @@ const ReelViewerPage = () => {
     }, SWIPE_HINT_FADE_DELAY);
 
     return () => {
-      if (controlsHideTimerRef.current) {
-        window.clearTimeout(controlsHideTimerRef.current);
-      }
-
       if (swipeHintTimerRef.current) {
         window.clearTimeout(swipeHintTimerRef.current);
       }
+
+      if (mobileLongPressTimerRef.current) {
+        window.clearTimeout(mobileLongPressTimerRef.current);
+      }
+
+      if (mobileHintTimerRef.current) {
+        window.clearTimeout(mobileHintTimerRef.current);
+      }
     };
-  }, [showControlsTemporarily]);
+  }, []);
 
   useEffect(() => {
     if (!feedItems.length) {
@@ -260,6 +332,65 @@ const ReelViewerPage = () => {
   }, [activeIndex, appendCompetitionContent, feedItems]);
 
   useEffect(() => {
+    syncPlaybackByActiveIndex(activeIndex);
+  }, [activeIndex, feedItems, syncPlaybackByActiveIndex]);
+
+  useEffect(() => {
+    const handleYouTubeMessage = (event) => {
+      if (!event || typeof event.data !== 'string') {
+        return;
+      }
+
+      let payload;
+      try {
+        payload = JSON.parse(event.data);
+      } catch (error) {
+        return;
+      }
+
+      if (!payload || !payload.event) {
+        return;
+      }
+
+      // YouTube emits state changes in different shapes:
+      // 1) { event: 'onStateChange', id, info: <state> }
+      // 2) { event: 'infoDelivery', id, info: { playerState: <state> } }
+      const playerId = payload.id;
+      const state = payload.event === 'onStateChange'
+        ? payload.info
+        : payload.info && typeof payload.info === 'object'
+          ? payload.info.playerState
+          : undefined;
+
+      if (typeof state !== 'number') {
+        return;
+      }
+
+      if (!playerId) {
+        return;
+      }
+
+      if (state === 2) {
+        userPausedByIdRef.current.set(playerId, true);
+      }
+
+      if (state === 1) {
+        userPausedByIdRef.current.set(playerId, false);
+      }
+
+      // If video ended and user didn't explicitly pause, restart it.
+      if (state === 0 && userPausedByIdRef.current.get(playerId) !== true) {
+        postPlayerCommand(playerId, 'unMute');
+        postPlayerCommand(playerId, 'setVolume', [100]);
+        postPlayerCommand(playerId, 'playVideo');
+      }
+    };
+
+    window.addEventListener('message', handleYouTubeMessage);
+    return () => window.removeEventListener('message', handleYouTubeMessage);
+  }, [postPlayerCommand]);
+
+  useEffect(() => {
     if (!snackbar.visible) {
       return undefined;
     }
@@ -275,15 +406,24 @@ const ReelViewerPage = () => {
     const viewportHeight = window.innerHeight || 1;
     const nextIndex = Math.round(event.currentTarget.scrollTop / viewportHeight);
     if (nextIndex !== activeIndex) {
+      const currentItem = feedItems[activeIndex];
+      if (currentItem && currentItem.id) {
+        postPlayerCommand(currentItem.id, 'pauseVideo');
+      }
+
+      const nextItem = feedItems[nextIndex];
+      if (nextItem && nextItem.id) {
+        userPausedByIdRef.current.set(nextItem.id, false);
+      }
+
       setActiveIndex(nextIndex);
     }
 
-    showControlsTemporarily();
     setShowSwipeHint(false);
   };
 
   const handleFeedTap = () => {
-    showControlsTemporarily();
+    // Intentionally left blank. Controls remain visible at all times.
   };
 
   const handleBack = () => {
@@ -304,7 +444,6 @@ const ReelViewerPage = () => {
     }
 
     setSnackbar({ visible: true, message: 'Opening submission flow...', competitionId });
-    showControlsTemporarily();
 
     navigate(`/competitions/${competitionId}?openSubmit=1`);
   };
@@ -316,7 +455,6 @@ const ReelViewerPage = () => {
     }
 
     setSnackbar({ visible: true, message: 'Opening YouTube...', competitionId: item?.competitionId || null });
-    showControlsTemporarily();
 
     window.open(sourceUrl, '_blank', 'noopener,noreferrer');
   };
@@ -333,7 +471,6 @@ const ReelViewerPage = () => {
         visible: true,
         message: successMessage || 'Copied'
       }));
-      showControlsTemporarily();
     } catch (copyError) {
       console.error('Copy failed:', copyError);
     }
@@ -356,7 +493,6 @@ const ReelViewerPage = () => {
     });
 
     setSnackbar({ visible: true, message: 'Saved', competitionId });
-    showControlsTemporarily();
   };
 
   if (loading) {
@@ -388,7 +524,7 @@ const ReelViewerPage = () => {
 
   return (
     <div className="reel-viewer-page">
-      <div className={`reel-top-bar ${controlsVisible ? 'visible' : 'hidden'}`}>
+      <div className="reel-top-bar visible">
         <button type="button" className="reel-back-button" onClick={handleBack} aria-label="Go back">
           ←
         </button>
@@ -416,11 +552,28 @@ const ReelViewerPage = () => {
               <div className="reel-media-layer">
                 {item.videoId ? (
                   <iframe
-                    src={`https://www.youtube.com/embed/${item.videoId}?autoplay=1&mute=1&modestbranding=1&playsinline=1&rel=0&loop=1&playlist=${item.videoId}`}
+                    ref={(element) => {
+                      if (element) {
+                        iframeRefs.current.set(item.id, element);
+                      } else {
+                        iframeRefs.current.delete(item.id);
+                        userPausedByIdRef.current.delete(item.id);
+                      }
+                    }}
+                    src={`https://www.youtube.com/embed/${item.videoId}?autoplay=${index === activeIndex ? 1 : 0}&mute=0&modestbranding=1&playsinline=1&rel=0&loop=1&playlist=${item.videoId}&enablejsapi=1&controls=1&playerapiid=${encodeURIComponent(item.id)}`}
                     title={`${item.competitionName} reel`}
                     frameBorder="0"
                     allow="autoplay; encrypted-media; picture-in-picture"
                     allowFullScreen
+                    onLoad={() => {
+                      postPlayerCommand(item.id, 'addEventListener', ['onStateChange']);
+                      if (index === activeIndex) {
+                        userPausedByIdRef.current.set(item.id, false);
+                        postPlayerCommand(item.id, 'unMute');
+                        postPlayerCommand(item.id, 'setVolume', [100]);
+                        postPlayerCommand(item.id, 'playVideo');
+                      }
+                    }}
                   ></iframe>
                 ) : (
                   <div className="reel-fallback-panel">
@@ -434,46 +587,62 @@ const ReelViewerPage = () => {
                 )}
               </div>
 
-              <div className={`reel-icon-stack ${controlsVisible ? 'visible' : 'hidden'}`}>
+              <div className="reel-icon-stack visible">
                 <button
                   type="button"
                   className="reel-icon-button primary"
                   onClick={() => handleUseSound(item)}
+                  onTouchStart={() => handleIconPressStart('sound')}
+                  onTouchEnd={handleIconPressEnd}
+                  onTouchCancel={handleIconPressEnd}
                   aria-label="Use sound"
                   title="Use sound"
                 >
-                  🎵
+                  <span className="reel-icon-symbol" aria-hidden="true">🎵</span>
+                  <span className={`reel-icon-label ${mobileHintAction === 'sound' ? 'hint-visible' : ''}`}>Use sound</span>
                 </button>
                 <button
                   type="button"
                   className="reel-icon-button"
                   onClick={() => handleSubmitEntry(item.competitionId)}
+                  onTouchStart={() => handleIconPressStart('submit')}
+                  onTouchEnd={handleIconPressEnd}
+                  onTouchCancel={handleIconPressEnd}
                   aria-label="Submit entry"
                   title="Submit entry"
                 >
-                  📤
+                  <span className="reel-icon-symbol" aria-hidden="true">📤</span>
+                  <span className={`reel-icon-label ${mobileHintAction === 'submit' ? 'hint-visible' : ''}`}>Submit</span>
                 </button>
                 <button
                   type="button"
                   className="reel-icon-button"
                   onClick={() => handleCopyHashtag(item.hashtag)}
+                  onTouchStart={() => handleIconPressStart('hashtag')}
+                  onTouchEnd={handleIconPressEnd}
+                  onTouchCancel={handleIconPressEnd}
                   aria-label="Copy hashtag"
                   title="Copy hashtag"
                 >
-                  📋
+                  <span className="reel-icon-symbol" aria-hidden="true">📋</span>
+                  <span className={`reel-icon-label ${mobileHintAction === 'hashtag' ? 'hint-visible' : ''}`}>Copy hashtag</span>
                 </button>
                 <button
                   type="button"
                   className="reel-icon-button"
                   onClick={() => handleSaveChallenge(item.competitionId)}
+                  onTouchStart={() => handleIconPressStart('save')}
+                  onTouchEnd={handleIconPressEnd}
+                  onTouchCancel={handleIconPressEnd}
                   aria-label="Save challenge"
                   title="Save challenge"
                 >
-                  {savedCompetitionIds.has(item.competitionId) ? '✅' : '💾'}
+                  <span className="reel-icon-symbol" aria-hidden="true">{savedCompetitionIds.has(item.competitionId) ? '✅' : '💾'}</span>
+                  <span className={`reel-icon-label ${mobileHintAction === 'save' ? 'hint-visible' : ''}`}>Save</span>
                 </button>
               </div>
 
-              <div className={`reel-inline-link ${controlsVisible ? 'visible' : 'hidden'}`}>
+              <div className="reel-inline-link visible">
                 <button type="button" onClick={() => handleViewCompetition(item.competitionId)}>
                   View Competition
                 </button>

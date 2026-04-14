@@ -46,6 +46,35 @@ npm start
 
 The app will open at `http://localhost:3000`
 
+## Access From Other Devices On Same Network
+
+To make the React dev server reachable from another laptop/phone on your Wi-Fi/LAN:
+
+1. Start the app in LAN mode:
+```bash
+npm run start:lan
+```
+
+2. Find your machine IPv4 address (Windows PowerShell):
+```powershell
+ipconfig
+```
+
+3. On another device in the same network, open:
+```
+http://<YOUR_IPV4_ADDRESS>:3000
+```
+
+Example:
+```
+http://192.168.1.25:3000
+```
+
+Notes:
+- Keep both devices on the same Wi-Fi/LAN.
+- If it does not open, allow Node.js through Windows Firewall (Private network).
+- If backend is also needed from other devices, set the frontend API URL to a LAN-accessible backend host.
+
 ## Project Structure
 
 ```

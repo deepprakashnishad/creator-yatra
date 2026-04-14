@@ -77,10 +77,8 @@ const AuthCallback = () => {
       // Login with token
       console.log('[AuthCallback] Logging in with token...');
       await loginWithTokenRef.current(token);
-      console.log('[AuthCallback] Login successful, navigating to dashboard');
-
-      // Success - redirect to dashboard
-      navigate('/dashboard', { replace: true });
+      console.log('[AuthCallback] Login successful, navigating to home');
+      navigate('/', { replace: true });
 
     } catch (err) {
       console.error('[AuthCallback] OAuth callback error:', err);

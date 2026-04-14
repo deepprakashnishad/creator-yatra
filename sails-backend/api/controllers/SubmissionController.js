@@ -302,11 +302,7 @@ module.exports = {
   visible: async function(req, res) {
     try {
       const competitionId = req.params.id;
-      const userId = req.user?.id;
-
-      if (!userId) {
-        return res.forbidden({ message: 'Authentication required' });
-      }
+      const userId = req.user?.id || null;
 
       const competition = await Competition.findOne({ id: competitionId });
       if (!competition) {
@@ -317,12 +313,14 @@ module.exports = {
       const status = competition.status;
       const canViewAll = await canViewAllSubmissionData(userId, competition);
 
-      const userSubmissions = await Submission.find({
-        competitionId,
-        userId
-      })
-        .sort('submittedAt DESC')
-        .select(['id', 'videoUrl', 'status', 'score', 'submittedAt', 'isBestSubmission', 'submissionType']);
+      const userSubmissions = userId
+        ? await Submission.find({
+          competitionId,
+          userId
+        })
+          .sort('submittedAt DESC')
+          .select(['id', 'videoUrl', 'status', 'score', 'submittedAt', 'isBestSubmission', 'submissionType'])
+        : [];
 
       const responsePayload = {
         userSubmissions,

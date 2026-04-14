@@ -5,16 +5,17 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { showInstallPrompt, isInstallable, isStandalone } from '../serviceWorkerRegistration';
+import { showInstallPrompt, isInstallable, isLikelyInstalled } from '../serviceWorkerRegistration';
 import './InstallButton.css';
 
 const InstallButton = () => {
   const [canInstall, setCanInstall] = useState(false);
   const [isInstalledApp, setIsInstalledApp] = useState(false);
+  const [showManualInstallHelp, setShowManualInstallHelp] = useState(false);
 
   useEffect(() => {
     const syncInstallState = () => {
-      setIsInstalledApp(isStandalone());
+      setIsInstalledApp(isLikelyInstalled());
       setCanInstall(isInstallable());
     };
 
@@ -31,13 +32,43 @@ const InstallButton = () => {
     };
   }, []);
 
-  const handleInstall = () => {
-    showInstallPrompt();
+  const handleInstall = async () => {
+    const result = await showInstallPrompt();
+
+    if (!result || result.status === 'not-available' || result.status === 'error' || result.status === 'dismissed') {
+      setShowManualInstallHelp(true);
+    }
   };
 
-  // Don't show button if already installed or not installable
-  if (isInstalledApp || !canInstall) {
+  const userAgent = window.navigator.userAgent.toLowerCase();
+  const isIOS = /iphone|ipad|ipod/.test(userAgent);
+  const isSafari = /safari/.test(userAgent) && !/crios|fxios|edgios|opr\//.test(userAgent);
+  const isIOSSafari = isIOS && isSafari;
+
+  const manualInstallMessage = isIOSSafari
+    ? 'On iPhone/iPad: tap Share and then Add to Home Screen.'
+    : 'This browser session did not provide an install prompt. Open browser menu and choose Install app or Add to Home screen.';
+
+  // Don't show install UI if already installed
+  if (isInstalledApp) {
     return null;
+  }
+
+  if (!canInstall) {
+    return (
+      <div className="install-fallback" aria-live="polite">
+        <button
+          type="button"
+          className="install-button install-button--manual"
+          onClick={() => setShowManualInstallHelp((prev) => !prev)}
+        >
+          Install App
+        </button>
+        <p className="install-help-text">
+          {showManualInstallHelp ? manualInstallMessage : 'How to install this app'}
+        </p>
+      </div>
+    );
   }
 
   return (

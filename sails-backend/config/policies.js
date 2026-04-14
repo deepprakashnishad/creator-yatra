@@ -39,8 +39,8 @@ module.exports.policies = {
   },
 
   CompetitionController: {
-    list: ['isAuthenticated'],
-    findOne: ['isAuthenticated'],
+    list: ['optionalAuth'],
+    findOne: ['optionalAuth'],
     create: ['isAuthenticated'],
     update: ['isAuthenticated'],
     destroy: ['isAuthenticated'],
@@ -48,7 +48,17 @@ module.exports.policies = {
   },
 
   SubmissionController: {
-    '*': ['isAuthenticated']
+    create: ['isAuthenticated'],
+    findOne: ['optionalAuth'],
+    findByCompetition: ['optionalAuth'],
+    visible: ['optionalAuth'],
+    findMySubmissions: ['isAuthenticated'],
+    getLeaderboard: ['optionalAuth'],
+    createShortlist: ['isAuthenticated'],
+    revalidate: ['isAuthenticated'],
+    updateStats: ['isAuthenticated'],
+    updateScore: ['isAuthenticated'],
+    destroy: ['isAuthenticated']
   }
 
   /***************************************************************************

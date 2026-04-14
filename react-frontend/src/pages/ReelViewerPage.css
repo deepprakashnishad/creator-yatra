@@ -110,8 +110,6 @@
 }
 
 .reel-icon-button {
-  width: 44px;
-  height: 44px;
   min-width: 44px;
   min-height: 44px;
   border-radius: 999px;
@@ -119,19 +117,35 @@
   background: rgba(0, 0, 0, 0.52);
   box-shadow: 0 8px 20px rgba(2, 6, 23, 0.35);
   color: #ffffff;
-  font-size: 20px;
   line-height: 1;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 14px;
+  width: auto;
+  height: 44px;
   cursor: pointer;
 }
 
 .reel-icon-button.primary {
-  width: 48px;
   height: 48px;
+  min-height: 48px;
   border-color: rgba(56, 189, 248, 0.75);
   box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22), 0 10px 22px rgba(2, 6, 23, 0.4);
+}
+
+.reel-icon-symbol {
+  width: 20px;
+  text-align: center;
+  font-size: 20px;
+}
+
+.reel-icon-label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 
 .reel-inline-link {
@@ -351,11 +365,36 @@
     height: 42px;
     min-width: 42px;
     min-height: 42px;
-    font-size: 19px;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
   }
 
   .reel-icon-button.primary {
     width: 46px;
     height: 46px;
+  }
+
+  .reel-icon-symbol {
+    font-size: 19px;
+  }
+
+  .reel-icon-label {
+    position: absolute;
+    right: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(2, 6, 23, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.5);
+    border-radius: 999px;
+    padding: 6px 10px;
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .reel-icon-label.hint-visible {
+    opacity: 1;
   }
 }

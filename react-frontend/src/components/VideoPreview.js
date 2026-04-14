@@ -21,10 +21,15 @@ function extractVideoId(url) {
     return matchEmbed[1];
   }
 
+  const matchShorts = url.match(/youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/);
+  if (matchShorts) {
+    return matchShorts[1];
+  }
+
   return null;
 }
 
-const VideoPreview = ({ videoUrl }) => {
+const VideoPreview = ({ videoUrl, title = 'Video Preview', showTitle = true, className = '' }) => {
   const videoId = extractVideoId(videoUrl);
 
   if (!videoId) {
@@ -32,12 +37,12 @@ const VideoPreview = ({ videoUrl }) => {
   }
 
   return (
-    <div className="video-preview-card">
-      <p className="video-preview-title">Video Preview</p>
+    <div className={`video-preview-card ${className}`.trim()}>
+      {showTitle && <p className="video-preview-title">{title}</p>}
       <div className="video-preview-embed">
         <iframe
           src={`https://www.youtube.com/embed/${videoId}`}
-          title="Submission video preview"
+          title={title}
           frameBorder="0"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowFullScreen

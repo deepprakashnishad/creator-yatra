@@ -448,7 +448,21 @@ module.exports = {
 function getAllowedSubmissionTypes(competition) {
   const fallbackTypes = ['full'];
 
-  if (!competition || !Array.isArray(competition.mediaSources) || competition.mediaSources.length === 0) {
+  if (!competition) {
+    return fallbackTypes;
+  }
+
+  if (Array.isArray(competition.allowedSubmissionTypes) && competition.allowedSubmissionTypes.length > 0) {
+    const explicitTypes = competition.allowedSubmissionTypes.filter(function(type) {
+      return type === 'short' || type === 'full' || type === 'audio';
+    });
+
+    if (explicitTypes.length > 0) {
+      return Array.from(new Set(explicitTypes));
+    }
+  }
+
+  if (!Array.isArray(competition.mediaSources) || competition.mediaSources.length === 0) {
     return fallbackTypes;
   }
 

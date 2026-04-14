@@ -29,7 +29,7 @@ const RegisterPage = () => {
     if (!authLoading && isAuthenticated && !hasRedirected.current) {
       hasRedirected.current = true;
       const requestedPath = location.state?.from?.pathname;
-      const from = requestedPath && requestedPath !== '/register' ? requestedPath : '/dashboard';
+      const from = requestedPath && requestedPath !== '/register' ? requestedPath : '/';
       navigate(from, { replace: true });
     }
   }, [isAuthenticated, authLoading, navigate, location]);

@@ -103,3 +103,120 @@
   padding: 0;
   line-height: 1;
 }
+
+.create-competition-page .submission-type-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.create-competition-page .submission-type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #344054;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.create-competition-page .submission-type-chip.active {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.create-competition-page .submission-type-chip input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+.create-competition-page .prize-row {
+  border: 1px solid #d0d5dd;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.create-competition-page .prize-row-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.create-competition-page .prize-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.create-competition-page .prize-grid .form-group:last-child {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 767px) {
+  .create-competition-page .prize-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Collapsible sections */
+.create-competition-page .collapsible-section-header {
+  background: none;
+  border: none;
+  border-bottom: 1px solid #eaecf0;
+  padding: 12px 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  gap: 8px;
+  border-radius: 0;
+}
+
+.create-competition-page .collapsible-section-header:hover .collapsible-section-title {
+  color: #344054;
+}
+
+.create-competition-page .collapsible-section-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #101828;
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+}
+
+.create-competition-page .collapsible-optional-tag {
+  font-size: 12px;
+  font-weight: 400;
+  color: #667085;
+  margin-left: 8px;
+}
+
+.create-competition-page .collapsible-chevron {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: #667085;
+  transform: rotate(-90deg);
+  transition: transform 0.2s ease;
+}
+
+.create-competition-page .collapsible-chevron.open {
+  transform: rotate(0deg);
+}
+
+.create-competition-page .collapsible-section-body {
+  padding-top: 16px;
+}

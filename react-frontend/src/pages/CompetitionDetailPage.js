@@ -28,7 +28,7 @@ const CompetitionDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isAuthenticated } = useAuth();
 
   const [competition, setCompetition] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -101,9 +101,13 @@ const CompetitionDetailPage = () => {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     if (params.get('openSubmit') === '1') {
-      setShowSubmitModal(true);
+      if (isAuthenticated) {
+        setShowSubmitModal(true);
+      } else {
+        navigate('/login', { replace: true, state: { from: { pathname: location.pathname } } });
+      }
     }
-  }, [location.search]);
+  }, [isAuthenticated, location.pathname, location.search, navigate]);
 
   useEffect(() => {
     setExpandedSections(DEFAULT_SECTION_STATE);
@@ -165,7 +169,7 @@ const CompetitionDetailPage = () => {
   const secondaryMediaSources = mediaSources.filter((_, index) => index !== primarySourceIndex);
   const hashtagLabel = formatHashtag(competition.requiredHashtag);
   const submissionPlatform = getSubmissionPlatform(primarySource, competition.platform);
-  const availableSubmissionTypes = getAvailableSubmissionTypes(mediaSources);
+  const availableSubmissionTypes = getAvailableSubmissionTypes(competition, mediaSources);
   const showMediaWarning = mediaSources.length === 0;
   const canEditCompetition = isEditableCompetitionStatus(competition.status) && canCurrentUserEditCompetition(competition, user, isAdmin);
   const totalSubmissions = Number(competition.totalSubmissions || 0);
@@ -216,6 +220,15 @@ const CompetitionDetailPage = () => {
     navigate(`/reels/${id}`);
   };
 
+  const handleRequestSubmit = () => {
+    if (!isAuthenticated) {
+      navigate('/login', { state: { from: { pathname: location.pathname } } });
+      return;
+    }
+
+    setShowSubmitModal(true);
+  };
+
   return (
     <div className="competition-detail-page">
       {/* Navigation */}
@@ -232,9 +245,15 @@ const CompetitionDetailPage = () => {
           <button onClick={() => navigate(`/competitions/${id}/submissions`)} className="nav-link">
             View All Submissions
           </button>
-          <button onClick={() => navigate('/dashboard')} className="nav-link">
-            Dashboard
-          </button>
+          {isAuthenticated ? (
+            <button onClick={() => navigate('/dashboard')} className="nav-link">
+              Dashboard
+            </button>
+          ) : (
+            <button onClick={() => navigate('/login')} className="nav-link">
+              Login
+            </button>
+          )}
         </div>
       </nav>
 
@@ -245,13 +264,14 @@ const CompetitionDetailPage = () => {
           <span className="sticky-action-time">{timeRemainingLabel}</span>
         </div>
         <div className="sticky-action-buttons">
-          <button
-            onClick={() => setShowSubmitModal(true)}
-            className="sticky-action-button"
-            disabled={competition.status !== 'active'}
-          >
-            Participate Now
-          </button>
+          {competition.status === 'active' && (
+            <button
+              onClick={handleRequestSubmit}
+              className="sticky-action-button"
+            >
+              Participate Now
+            </button>
+          )}
           <button
             type="button"
             onClick={handleOpenReels}
@@ -344,7 +364,7 @@ const CompetitionDetailPage = () => {
 
                 {competition.status === 'active' ? (
                   <button
-                    onClick={() => setShowSubmitModal(true)}
+                    onClick={handleRequestSubmit}
                     className="submit-entry-button full-width-mobile"
                   >
                     Participate Now
@@ -440,7 +460,7 @@ const CompetitionDetailPage = () => {
                 <div className="empty-mode-box">
                   <p className="empty-mode-message">Be the first to participate and set the trend 🚀</p>
                   <button
-                    onClick={() => setShowSubmitModal(true)}
+                    onClick={handleRequestSubmit}
                     className="submit-entry-button"
                     disabled={competition.status !== 'active'}
                   >
@@ -640,6 +660,12 @@ const CompetitionDetailPage = () => {
                   {competition.maxParticipants && (
                     <DetailItem label="Max Participants" value={String(competition.maxParticipants)} />
                   )}
+                  {Array.isArray(competition.allowedSubmissionTypes) && competition.allowedSubmissionTypes.length > 0 && (
+                    <DetailItem label="Accepted Types" value={formatSubmissionTypes(competition.allowedSubmissionTypes)} />
+                  )}
+                  {competition.visibilityMode && competition.visibilityMode !== 'limited' && (
+                    <DetailItem label="Submissions" value={competition.visibilityMode === 'public' ? 'All public during active phase' : 'Hidden until judging ends'} />
+                  )}
                 </div>
 
                 {competition.prizes && competition.prizes.length > 0 && (
@@ -649,7 +675,7 @@ const CompetitionDetailPage = () => {
                       {competition.prizes.map((prize, index) => (
                         <div key={index} className="prize-item">
                           <span className="prize-position">#{index + 1}</span>
-                          <span className="prize-value">{prize.value || prize.description || prize}</span>
+                          <span className="prize-value">{formatPrizeLabel(prize)}</span>
                         </div>
                       ))}
                     </div>
@@ -779,7 +805,7 @@ const CompetitionDetailPage = () => {
               <h3>Quick Actions</h3>
               {competition.status === 'active' && (
                 <button 
-                  onClick={() => setShowSubmitModal(true)} 
+                  onClick={handleRequestSubmit} 
                   className="action-button primary"
                 >
                   📹 Submit Entry
@@ -865,6 +891,35 @@ function formatHashtag(hashtag) {
   return hashtag.startsWith('#') ? hashtag : `#${hashtag}`;
 }
 
+function formatSubmissionTypes(types) {
+  if (!Array.isArray(types) || types.length === 0) {
+    return '';
+  }
+
+  const labels = { short: 'Short Video', full: 'Full Video', audio: 'Audio-based' };
+  return types.map((t) => labels[t] || t).join(', ');
+}
+
+function formatPrizeLabel(prize) {
+  if (typeof prize === 'string') {
+    return prize;
+  }
+
+  if (!prize || typeof prize !== 'object') {
+    return 'Prize';
+  }
+
+  const title = prize.title || prize.name || 'Prize';
+  const cost = Number(prize.cost != null ? prize.cost : (prize.amount != null ? prize.amount : 0));
+  const description = prize.description ? ` - ${prize.description}` : '';
+
+  if (Number.isFinite(cost) && cost > 0) {
+    return `${title} (${cost.toLocaleString('en-US')})${description}`;
+  }
+
+  return `${title}${description}`;
+}
+
 function capitalize(value) {
   if (!value || typeof value !== 'string') {
     return 'YouTube';
@@ -879,7 +934,19 @@ function getSubmissionPlatform(primarySource, defaultPlatform) {
   return capitalize(defaultPlatform || 'youtube');
 }
 
-function getAvailableSubmissionTypes(mediaSources) {
+function getAvailableSubmissionTypes(competition, mediaSources) {
+  const supportedTypes = ['short', 'full', 'audio'];
+
+  if (Array.isArray(competition?.allowedSubmissionTypes) && competition.allowedSubmissionTypes.length > 0) {
+    const explicitTypes = competition.allowedSubmissionTypes.filter(function(type) {
+      return supportedTypes.includes(type);
+    });
+
+    if (explicitTypes.length > 0) {
+      return Array.from(new Set(explicitTypes));
+    }
+  }
+
   if (!Array.isArray(mediaSources) || mediaSources.length === 0) {
     return [];
   }
@@ -889,7 +956,7 @@ function getAvailableSubmissionTypes(mediaSources) {
       return source && source.type ? source.type : null;
     })
     .filter(function(type) {
-      return type === 'short' || type === 'full' || type === 'audio';
+      return supportedTypes.includes(type);
     });
 
   return Array.from(new Set(allowed));

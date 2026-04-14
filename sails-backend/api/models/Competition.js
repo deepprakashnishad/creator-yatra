@@ -134,6 +134,22 @@ module.exports = {
       }
     },
 
+    // Explicit submission types accepted for this competition.
+    allowedSubmissionTypes: {
+      type: 'json',
+      columnType: 'array',
+      defaultsTo: ['full'],
+      custom: function(value) {
+        if (!Array.isArray(value) || value.length < 1) {
+          return false;
+        }
+
+        return value.every(function(type) {
+          return type === 'short' || type === 'full' || type === 'audio';
+        });
+      }
+    },
+
     // Which media source should be displayed first in UI
     primarySourceIndex: {
       type: 'number',
@@ -201,6 +217,8 @@ module.exports = {
   beforeCreate: async function(values, proceed) {
     try {
       ensureMediaSources(values);
+      normalizeAllowedSubmissionTypes(values);
+      normalizePrizes(values);
     } catch (err) {
       return proceed(err);
     }
@@ -212,6 +230,14 @@ module.exports = {
     try {
       if (values.mediaSources || values.youtubeLink) {
         ensureMediaSources(values);
+      }
+
+      if (Object.prototype.hasOwnProperty.call(values, 'allowedSubmissionTypes')) {
+        normalizeAllowedSubmissionTypes(values);
+      }
+
+      if (Object.prototype.hasOwnProperty.call(values, 'prizes')) {
+        normalizePrizes(values);
       }
     } catch (err) {
       return proceed(err);
@@ -291,6 +317,11 @@ function ensureMediaSources(values) {
       throw new Error('Each media source must include a valid url');
     }
 
+    const normalizedType = source.type || 'full';
+    if (!(normalizedType === 'short' || normalizedType === 'full' || normalizedType === 'audio')) {
+      throw new Error('Each media source type must be one of: short, full, audio');
+    }
+
     let videoId = source.videoId || null;
     if (source.platform === 'youtube') {
       videoId = extractYoutubeVideoId(source.url);
@@ -313,7 +344,7 @@ function ensureMediaSources(values) {
       platform: source.platform,
       url: source.url,
       videoId: videoId,
-      type: source.type || 'full'
+      type: normalizedType
     };
   });
 
@@ -324,4 +355,75 @@ function ensureMediaSources(values) {
   if (values.primarySourceIndex >= values.mediaSources.length) {
     values.primarySourceIndex = 0;
   }
+}
+
+function normalizeAllowedSubmissionTypes(values) {
+  const supportedTypes = ['short', 'full', 'audio'];
+
+  let incoming = [];
+
+  if (Array.isArray(values.allowedSubmissionTypes) && values.allowedSubmissionTypes.length > 0) {
+    incoming = values.allowedSubmissionTypes;
+  } else if (Array.isArray(values.mediaSources) && values.mediaSources.length > 0) {
+    incoming = values.mediaSources.map(function(source) {
+      return source && source.type ? source.type : null;
+    });
+  }
+
+  const normalizedTypes = Array.from(
+    new Set(
+      incoming.filter(function(type) {
+        return supportedTypes.includes(type);
+      })
+    )
+  );
+
+  if (normalizedTypes.length === 0) {
+    throw new Error('allowedSubmissionTypes must include at least one of: short, full, audio');
+  }
+
+  values.allowedSubmissionTypes = normalizedTypes;
+}
+
+function normalizePrizes(values) {
+  if (!Array.isArray(values.prizes)) {
+    throw new Error('prizes must be an array');
+  }
+
+  values.prizes = values.prizes
+    .map(function(prize) {
+      if (typeof prize === 'string') {
+        return {
+          title: prize.trim(),
+          cost: 0,
+          description: '',
+          tier: 'winner'
+        };
+      }
+
+      if (!prize || typeof prize !== 'object') {
+        return null;
+      }
+
+      const title = String(prize.title || prize.name || '').trim();
+      const cost = Number(prize.cost != null ? prize.cost : (prize.amount != null ? prize.amount : 0));
+      const description = String(prize.description || '').trim();
+      const tier = prize.tier === 'consolation' ? 'consolation' : 'winner';
+
+      if (!title) {
+        return null;
+      }
+
+      if (!Number.isFinite(cost) || cost < 0) {
+        throw new Error('Prize cost must be a non-negative number');
+      }
+
+      return {
+        title,
+        cost,
+        description,
+        tier
+      };
+    })
+    .filter(Boolean);
 }

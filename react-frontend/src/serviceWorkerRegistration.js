@@ -138,6 +138,23 @@ export function requestNotificationPermission() {
 
 // Show install prompt for PWA
 let deferredPrompt = null;
+const PWA_INSTALLED_STORAGE_KEY = 'pwa-installed';
+
+function markPwaInstalled() {
+  try {
+    window.localStorage.setItem(PWA_INSTALLED_STORAGE_KEY, 'true');
+  } catch (error) {
+    // Ignore storage failures (private mode, quota, etc.)
+  }
+}
+
+function wasPwaInstalledBefore() {
+  try {
+    return window.localStorage.getItem(PWA_INSTALLED_STORAGE_KEY) === 'true';
+  } catch (error) {
+    return false;
+  }
+}
 
 window.addEventListener('beforeinstallprompt', (e) => {
   // Prevent the mini-infobar from appearing on mobile
@@ -150,22 +167,36 @@ window.addEventListener('beforeinstallprompt', (e) => {
 
 window.addEventListener('appinstalled', () => {
   deferredPrompt = null;
+  markPwaInstalled();
   window.dispatchEvent(new Event('pwa:installed'));
 });
 
 export function showInstallPrompt() {
-  if (deferredPrompt) {
-    deferredPrompt.prompt();
-    deferredPrompt.userChoice.then((choiceResult) => {
+  if (!deferredPrompt) {
+    return Promise.resolve({ status: 'not-available' });
+  }
+
+  const promptEvent = deferredPrompt;
+  deferredPrompt = null;
+  window.dispatchEvent(new Event('pwa:installable-changed'));
+
+  return promptEvent
+    .prompt()
+    .then(() => promptEvent.userChoice)
+    .then((choiceResult) => {
       if (choiceResult.outcome === 'accepted') {
         console.log('[PWA] User accepted the install prompt');
+        markPwaInstalled();
       } else {
         console.log('[PWA] User dismissed the install prompt');
       }
-      deferredPrompt = null;
-      window.dispatchEvent(new Event('pwa:installable-changed'));
+
+      return { status: choiceResult.outcome };
+    })
+    .catch((error) => {
+      console.error('[PWA] Failed to show install prompt:', error);
+      return { status: 'error', error };
     });
-  }
 }
 
 export function isInstallable() {
@@ -176,8 +207,15 @@ export function isInstallable() {
 export function isStandalone() {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.matchMedia('(display-mode: minimal-ui)').matches ||
+    window.matchMedia('(display-mode: window-controls-overlay)').matches ||
     window.navigator.standalone === true
   );
+}
+
+export function isLikelyInstalled() {
+  return isStandalone() || wasPwaInstalledBefore();
 }
 
 const serviceWorkerConfig = {
@@ -188,6 +226,7 @@ const serviceWorkerConfig = {
   showInstallPrompt,
   isInstallable,
   isStandalone,
+  isLikelyInstalled,
 };
 
 export default serviceWorkerConfig;

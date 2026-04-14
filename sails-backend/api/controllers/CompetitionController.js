@@ -22,26 +22,32 @@ module.exports = {
       const offset = normalizePositiveInteger(req.query.offset, 0);
 
       if (!isAdmin) {
-        criteria.or = [
-          { createdBy: currentUser.id },
-          {
-            and: [
-              { status: { '!=': 'draft' } },
-              {
-                or: [
-                  { publishStartDate: null },
-                  { publishStartDate: { '<=': now } }
-                ]
-              },
-              {
-                or: [
-                  { publishEndDate: null },
-                  { publishEndDate: { '>=': now } }
-                ]
-              }
-            ]
-          }
-        ];
+        const publicAccessCriteria = {
+          and: [
+            { status: { '!=': 'draft' } },
+            {
+              or: [
+                { publishStartDate: null },
+                { publishStartDate: { '<=': now } }
+              ]
+            },
+            {
+              or: [
+                { publishEndDate: null },
+                { publishEndDate: { '>=': now } }
+              ]
+            }
+          ]
+        };
+
+        if (currentUser && currentUser.id) {
+          criteria.or = [
+            { createdBy: currentUser.id },
+            publicAccessCriteria
+          ];
+        } else {
+          Object.assign(criteria, publicAccessCriteria);
+        }
       }
 
       if (status) {
@@ -254,6 +260,14 @@ function normalizeCompetitionPayload(body) {
     }
   }
 
+  if (Array.isArray(payload.allowedSubmissionTypes)) {
+    payload.allowedSubmissionTypes = normalizeSubmissionTypes(payload.allowedSubmissionTypes);
+  }
+
+  if (Array.isArray(payload.prizes)) {
+    payload.prizes = normalizePrizes(payload.prizes);
+  }
+
   return payload;
 }
 
@@ -288,7 +302,7 @@ function applyStatusBasedUpdateRules(existingCompetition, incomingPayload, userI
     return payload;
   }
 
-  const allowedFieldsForActive = ['mediaSources', 'primarySourceIndex', 'requiredHashtag', 'endDate'];
+  const allowedFieldsForActive = ['mediaSources', 'primarySourceIndex', 'requiredHashtag', 'endDate', 'allowedSubmissionTypes', 'prizes', 'registrationDeadline', 'bannerImage'];
   if (userIsAdmin) {
     allowedFieldsForActive.push('status', 'judgingStartedAt');
   }
@@ -299,7 +313,7 @@ function applyStatusBasedUpdateRules(existingCompetition, incomingPayload, userI
   });
 
   if (disallowedKeys.length > 0) {
-    throw invalidUpdateError('Active competitions only allow updates to mediaSources, primarySourceIndex, requiredHashtag, and endDate');
+    throw invalidUpdateError('Active competitions only allow updates to mediaSources, primarySourceIndex, requiredHashtag, endDate, allowedSubmissionTypes, prizes, registrationDeadline, and bannerImage');
   }
 
   const restrictedPayload = {};
@@ -335,6 +349,22 @@ function applyStatusBasedUpdateRules(existingCompetition, incomingPayload, userI
 
   if (Object.prototype.hasOwnProperty.call(payload, 'primarySourceIndex')) {
     restrictedPayload.primarySourceIndex = payload.primarySourceIndex;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(payload, 'allowedSubmissionTypes')) {
+    restrictedPayload.allowedSubmissionTypes = normalizeSubmissionTypes(payload.allowedSubmissionTypes);
+  }
+
+  if (Object.prototype.hasOwnProperty.call(payload, 'prizes')) {
+    restrictedPayload.prizes = normalizePrizes(payload.prizes);
+  }
+
+  if (Object.prototype.hasOwnProperty.call(payload, 'registrationDeadline')) {
+    restrictedPayload.registrationDeadline = payload.registrationDeadline;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(payload, 'bannerImage')) {
+    restrictedPayload.bannerImage = payload.bannerImage;
   }
 
   if (userIsAdmin && Object.prototype.hasOwnProperty.call(payload, 'status')) {
@@ -389,19 +419,17 @@ async function canUserViewCompetition(user, competition) {
   if (!competition) {
     return false;
   }
-
-  if (!user || !user.id) {
-    return false;
-  }
-
-  if (competition.createdBy === user.id) {
-    return true;
-  }
-
   const now = Date.now();
-  const isAdmin = await isUserAdmin(user, now);
-  if (isAdmin) {
-    return true;
+
+  if (user && user.id) {
+    if (competition.createdBy === user.id) {
+      return true;
+    }
+
+    const isAdmin = await isUserAdmin(user, now);
+    if (isAdmin) {
+      return true;
+    }
   }
 
   if (competition.status === 'draft') {
@@ -468,6 +496,48 @@ async function attachCompetitionEngagementMetrics(competitions) {
   }));
 
   return enriched;
+}
+
+function normalizeSubmissionTypes(types) {
+  if (!Array.isArray(types)) {
+    return [];
+  }
+
+  const supported = ['short', 'full', 'audio'];
+  return Array.from(new Set(types.filter(function(type) {
+    return supported.includes(type);
+  })));
+}
+
+function normalizePrizes(prizes) {
+  if (!Array.isArray(prizes)) {
+    return [];
+  }
+
+  return prizes
+    .map(function(prize) {
+      if (!prize || typeof prize !== 'object') {
+        return null;
+      }
+
+      const title = String(prize.title || prize.name || '').trim();
+      if (!title) {
+        return null;
+      }
+
+      const cost = Number(prize.cost != null ? prize.cost : (prize.amount != null ? prize.amount : 0));
+      if (!Number.isFinite(cost) || cost < 0) {
+        return null;
+      }
+
+      return {
+        title,
+        cost,
+        description: String(prize.description || '').trim(),
+        tier: prize.tier === 'consolation' ? 'consolation' : 'winner'
+      };
+    })
+    .filter(Boolean);
 }
 
 function normalizePositiveInteger(value, fallbackValue) {

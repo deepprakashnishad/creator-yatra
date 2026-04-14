@@ -73,6 +73,14 @@ const CreateCompetitionPage = () => {
     startDate: '',
     endDate: '',
     requiredHashtags: [],
+    allowedSubmissionTypes: ['full', 'short'],
+    rules: [],
+    shortlistSize: 20,
+    visibilityMode: 'limited',
+    maxParticipants: '',
+    registrationDeadline: '',
+    bannerImage: '',
+    prizes: [createDefaultPrize('winner')],
     mediaSources: [createDefaultMediaSource()],
     primarySourceIndex: 0,
     category: 'video',
@@ -124,6 +132,14 @@ const CreateCompetitionPage = () => {
         startDate: toDateTimeLocal(competition.startDate),
         endDate: toDateTimeLocal(competition.endDate),
         requiredHashtags: parseHashtags(competition.requiredHashtag),
+        allowedSubmissionTypes: getAllowedSubmissionTypesFromCompetition(competition),
+        rules: Array.isArray(competition.rules) ? competition.rules.filter((r) => r && typeof r === 'string') : [],
+        shortlistSize: competition.shortlistSize || 20,
+        visibilityMode: competition.visibilityMode || 'limited',
+        maxParticipants: competition.maxParticipants || '',
+        registrationDeadline: toDateTimeLocal(competition.registrationDeadline),
+        bannerImage: competition.bannerImage || '',
+        prizes: parsePrizesForEdit(competition.prizes),
         mediaSources: getEditableMediaSources(competition),
         primarySourceIndex: getSafePrimaryIndex(competition.primarySourceIndex, getEditableMediaSources(competition).length),
         category: competition.category || 'video',
@@ -143,7 +159,7 @@ const CreateCompetitionPage = () => {
   }, [loadCompetition]);
 
   const onChange = (e) => {
-    if (isActiveCompetition && ['name', 'description', 'startDate', 'status', 'category'].includes(e.target.name)) {
+    if (isActiveCompetition && ['name', 'description', 'startDate', 'status', 'category', 'shortlistSize', 'visibilityMode', 'maxParticipants', 'bannerImage'].includes(e.target.name)) {
       return;
     }
 
@@ -285,6 +301,109 @@ const CreateCompetitionPage = () => {
     }));
   };
 
+  const onToggleAllowedSubmissionType = (type) => {
+    setForm((prev) => {
+      const currentTypes = Array.isArray(prev.allowedSubmissionTypes) ? prev.allowedSubmissionTypes : [];
+      const exists = currentTypes.includes(type);
+
+      const nextTypes = exists
+        ? currentTypes.filter((item) => item !== type)
+        : [...currentTypes, type];
+
+      return {
+        ...prev,
+        allowedSubmissionTypes: nextTypes
+      };
+    });
+
+    setValidationErrors((prev) => ({
+      ...prev,
+      form: {
+        ...prev.form,
+        allowedSubmissionTypes: undefined
+      }
+    }));
+  };
+
+  const onPrizeChange = (index, key, value) => {
+    setForm((prev) => {
+      const nextPrizes = [...prev.prizes];
+      nextPrizes[index] = {
+        ...nextPrizes[index],
+        [key]: value
+      };
+
+      return {
+        ...prev,
+        prizes: nextPrizes
+      };
+    });
+
+    setValidationErrors((prev) => {
+      const nextPrizeErrors = [...(prev.prizes || [])];
+      nextPrizeErrors[index] = {
+        ...(nextPrizeErrors[index] || {}),
+        [key]: undefined
+      };
+
+      return {
+        ...prev,
+        prizes: nextPrizeErrors,
+        form: {
+          ...prev.form,
+          prizes: undefined
+        }
+      };
+    });
+  };
+
+  const onAddPrize = (tier) => {
+    setForm((prev) => ({
+      ...prev,
+      prizes: [...prev.prizes, createDefaultPrize(tier)]
+    }));
+  };
+
+  const onRemovePrize = (indexToRemove) => {
+    setForm((prev) => {
+      if (!Array.isArray(prev.prizes) || prev.prizes.length <= 1) {
+        return prev;
+      }
+
+      return {
+        ...prev,
+        prizes: prev.prizes.filter((_, index) => index !== indexToRemove)
+      };
+    });
+
+    setValidationErrors((prev) => ({
+      ...prev,
+      prizes: (prev.prizes || []).filter((_, index) => index !== indexToRemove)
+    }));
+  };
+
+  const onRuleChange = (index, value) => {
+    setForm((prev) => {
+      const nextRules = [...(prev.rules || [])];
+      nextRules[index] = value;
+      return { ...prev, rules: nextRules };
+    });
+  };
+
+  const onAddRule = () => {
+    setForm((prev) => ({
+      ...prev,
+      rules: [...(prev.rules || []), '']
+    }));
+  };
+
+  const onRemoveRule = (index) => {
+    setForm((prev) => ({
+      ...prev,
+      rules: (prev.rules || []).filter((_, i) => i !== index)
+    }));
+  };
+
   const onSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -315,6 +434,19 @@ const CreateCompetitionPage = () => {
         startDate: new Date(form.startDate).getTime(),
         endDate: new Date(form.endDate).getTime(),
         requiredHashtag: joinHashtags(form.requiredHashtags),
+        allowedSubmissionTypes: Array.from(new Set((form.allowedSubmissionTypes || []).filter(isSupportedSubmissionType))),
+        prizes: (form.prizes || [])
+          .map(function(prize) {
+            return {
+              title: (prize.title || '').trim(),
+              cost: Number(prize.cost || 0),
+              description: (prize.description || '').trim(),
+              tier: prize.tier === 'consolation' ? 'consolation' : 'winner'
+            };
+          })
+          .filter(function(prize) {
+            return prize.title && prize.cost > 0;
+          }),
         mediaSources: form.mediaSources.map((source) => ({
           platform: source.platform,
           url: source.url.trim(),
@@ -323,6 +455,12 @@ const CreateCompetitionPage = () => {
         primarySourceIndex: form.primarySourceIndex,
         category: form.category,
         status: form.status,
+        rules: (form.rules || []).map((r) => r.trim()).filter(Boolean),
+        shortlistSize: Math.max(1, Number(form.shortlistSize) || 20),
+        visibilityMode: form.visibilityMode || 'limited',
+        maxParticipants: form.maxParticipants ? Number(form.maxParticipants) : null,
+        registrationDeadline: form.registrationDeadline ? new Date(form.registrationDeadline).getTime() : null,
+        bannerImage: form.bannerImage ? form.bannerImage.trim() : null,
         platform: form.mediaSources[form.primarySourceIndex]?.platform || 'youtube',
         createdBy: user.id
       };
@@ -331,6 +469,10 @@ const CreateCompetitionPage = () => {
         ? {
             endDate: basePayload.endDate,
             requiredHashtag: basePayload.requiredHashtag,
+            allowedSubmissionTypes: basePayload.allowedSubmissionTypes,
+            prizes: basePayload.prizes,
+            registrationDeadline: basePayload.registrationDeadline,
+            bannerImage: basePayload.bannerImage,
             mediaSources: basePayload.mediaSources,
             primarySourceIndex: basePayload.primarySourceIndex
           }
@@ -412,8 +554,7 @@ const CreateCompetitionPage = () => {
             {validationErrors.form.endDate && <small style={{ color: '#b42318' }}>{validationErrors.form.endDate}</small>}
           </div>
 
-          <section style={{ marginTop: 20, marginBottom: 20 }}>
-            <h3 style={{ margin: '0 0 8px 0' }}>Media Sources</h3>
+          <CollapsibleSection title="Media Sources">
             <p style={{ margin: '0 0 14px 0', color: '#475467', fontSize: 14 }}>
               Add videos or audio for creators to use. You can add multiple sources like full song, shorts, or audio.
             </p>
@@ -435,7 +576,108 @@ const CreateCompetitionPage = () => {
             <button type="button" className="action-button" onClick={onAddMediaSource} style={{ width: 'auto' }}>
               Add Media Source
             </button>
-          </section>
+          </CollapsibleSection>
+
+          <CollapsibleSection title="Accepted Submission Types">
+            <p style={{ margin: '0 0 14px 0', color: '#475467', fontSize: 14 }}>
+              Choose which submission formats creators can use while submitting entries.
+            </p>
+            <div className="submission-type-chip-group">
+              {SUBMISSION_TYPE_OPTIONS.map((option) => {
+                const checked = form.allowedSubmissionTypes.includes(option.value);
+                return (
+                  <label key={option.value} className={`submission-type-chip ${checked ? 'active' : ''}`}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => onToggleAllowedSubmissionType(option.value)}
+                    />
+                    <span>{option.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+            {validationErrors.form.allowedSubmissionTypes && <small style={{ color: '#b42318' }}>{validationErrors.form.allowedSubmissionTypes}</small>}
+          </CollapsibleSection>
+
+          <CollapsibleSection title="Prizes">
+            <p style={{ margin: '0 0 14px 0', color: '#475467', fontSize: 14 }}>
+              Add winner and optional consolation prizes. Each prize should include title and cost.
+            </p>
+
+            {form.prizes.map((prize, index) => (
+              <div key={`prize-${index}`} className="prize-row">
+                <div className="prize-row-header">
+                  <strong>{prize.tier === 'consolation' ? 'Consolation Prize' : 'Winner Prize'} {index + 1}</strong>
+                  <button
+                    type="button"
+                    className="action-button"
+                    onClick={() => onRemovePrize(index)}
+                    disabled={form.prizes.length <= 1}
+                    style={{ width: 'auto', padding: '8px 12px' }}
+                  >
+                    Remove
+                  </button>
+                </div>
+
+                <div className="prize-grid">
+                  <div className="form-group" style={{ margin: 0 }}>
+                    <label>Type</label>
+                    <select
+                      value={prize.tier}
+                      onChange={(event) => onPrizeChange(index, 'tier', event.target.value)}
+                    >
+                      <option value="winner">Winner</option>
+                      <option value="consolation">Consolation</option>
+                    </select>
+                  </div>
+
+                  <div className="form-group" style={{ margin: 0 }}>
+                    <label>Title</label>
+                    <input
+                      value={prize.title}
+                      onChange={(event) => onPrizeChange(index, 'title', event.target.value)}
+                      placeholder="e.g. 1st Prize, Gift Hamper, Course Access"
+                    />
+                    {validationErrors.prizes?.[index]?.title && <small style={{ color: '#b42318' }}>{validationErrors.prizes[index].title}</small>}
+                  </div>
+
+                  <div className="form-group" style={{ margin: 0 }}>
+                    <label>Cost / Value</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={prize.cost}
+                      onChange={(event) => onPrizeChange(index, 'cost', event.target.value)}
+                      placeholder="e.g. 5000"
+                    />
+                    {validationErrors.prizes?.[index]?.cost && <small style={{ color: '#b42318' }}>{validationErrors.prizes[index].cost}</small>}
+                  </div>
+
+                  <div className="form-group" style={{ margin: 0 }}>
+                    <label>Description (optional)</label>
+                    <textarea
+                      rows={2}
+                      value={prize.description}
+                      onChange={(event) => onPrizeChange(index, 'description', event.target.value)}
+                      placeholder="Extra details for this prize"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button type="button" className="action-button" onClick={() => onAddPrize('winner')} style={{ width: 'auto' }}>
+                Add Winner Prize
+              </button>
+              <button type="button" className="action-button" onClick={() => onAddPrize('consolation')} style={{ width: 'auto' }}>
+                Add Consolation Prize
+              </button>
+            </div>
+            {validationErrors.form.prizes && <small style={{ color: '#b42318' }}>{validationErrors.form.prizes}</small>}
+          </CollapsibleSection>
 
           <div className="form-group">
             <label>Required Hashtags</label>
@@ -467,6 +709,114 @@ const CreateCompetitionPage = () => {
             <small style={{ color: '#475467' }}>Press Enter or comma to add a hashtag.</small>
             {validationErrors.form.requiredHashtags && <small style={{ color: '#b42318' }}>{validationErrors.form.requiredHashtags}</small>}
           </div>
+
+          <CollapsibleSection title="Rules & Guidelines" isOptional defaultOpen={false}>
+            <p style={{ margin: '0 0 14px 0', color: '#475467', fontSize: 14 }}>
+              Optional rules shown to participants. Each entry appears as a separate bullet.
+            </p>
+            {form.rules.map((rule, index) => (
+              <div key={`rule-${index}`} style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'center' }}>
+                <input
+                  value={rule}
+                  onChange={(event) => onRuleChange(index, event.target.value)}
+                  placeholder={`Rule ${index + 1}, e.g. You must use the required hashtag`}
+                  disabled={isActiveCompetition}
+                  style={{ flex: 1, padding: '12px 14px', border: '1px solid #d0d5dd', borderRadius: 10, fontSize: 14, color: '#101828', background: '#ffffff' }}
+                />
+                <button
+                  type="button"
+                  className="action-button"
+                  onClick={() => onRemoveRule(index)}
+                  disabled={isActiveCompetition}
+                  style={{ width: 'auto', padding: '10px 14px', flexShrink: 0 }}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="action-button"
+              onClick={onAddRule}
+              disabled={isActiveCompetition}
+              style={{ width: 'auto' }}
+            >
+              Add Rule
+            </button>
+          </CollapsibleSection>
+
+          <CollapsibleSection title="Advanced Settings" isOptional defaultOpen={false}>
+            <p style={{ margin: '0 0 14px 0', color: '#475467', fontSize: 14 }}>
+              Optional settings for participation limits, submission visibility, and branding.
+            </p>
+            <div className="prize-grid">
+              <div className="form-group" style={{ margin: 0 }}>
+                <label>Shortlist Size</label>
+                <input
+                  type="number"
+                  name="shortlistSize"
+                  min="1"
+                  value={form.shortlistSize}
+                  onChange={onChange}
+                  disabled={isActiveCompetition}
+                  placeholder="20"
+                />
+                <small style={{ color: '#475467' }}>Top N videos moved to judging.</small>
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label>Submission Visibility</label>
+                <select
+                  name="visibilityMode"
+                  value={form.visibilityMode}
+                  onChange={onChange}
+                  disabled={isActiveCompetition}
+                >
+                  <option value="limited">Limited (first few visible)</option>
+                  <option value="public">Public (all visible during active)</option>
+                  <option value="hidden">Hidden (none visible until judging)</option>
+                </select>
+                <small style={{ color: '#475467' }}>Controls what participants see during the active phase.</small>
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label>Max Participants (optional)</label>
+                <input
+                  type="number"
+                  name="maxParticipants"
+                  min="1"
+                  value={form.maxParticipants}
+                  onChange={onChange}
+                  disabled={isActiveCompetition}
+                  placeholder="Unlimited"
+                />
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label>Registration Deadline (optional)</label>
+                <input
+                  type="datetime-local"
+                  name="registrationDeadline"
+                  value={form.registrationDeadline}
+                  onChange={onChange}
+                  min={minEndDateTime}
+                />
+                <small style={{ color: '#475467' }}>Last date creators can join.</small>
+              </div>
+
+              <div className="form-group" style={{ margin: 0, gridColumn: '1 / -1' }}>
+                <label>Banner Image URL (optional)</label>
+                <input
+                  name="bannerImage"
+                  value={form.bannerImage}
+                  onChange={onChange}
+                  disabled={isActiveCompetition}
+                  placeholder="https://example.com/banner.jpg"
+                />
+                <small style={{ color: '#475467' }}>Shown on competition cards and the detail page.</small>
+              </div>
+            </div>
+          </CollapsibleSection>
 
           <div className="form-group">
             <label>Status</label>
@@ -514,14 +864,34 @@ function createDefaultMediaSource() {
   };
 }
 
+function createDefaultPrize(tier) {
+  return {
+    title: '',
+    cost: '',
+    description: '',
+    tier: tier === 'consolation' ? 'consolation' : 'winner'
+  };
+}
+
+const SUBMISSION_TYPE_OPTIONS = [
+  { value: 'short', label: 'Short Video' },
+  { value: 'full', label: 'Full Video' },
+  { value: 'audio', label: 'Audio-based' }
+];
+
+function isSupportedSubmissionType(type) {
+  return type === 'short' || type === 'full' || type === 'audio';
+}
+
 function isValidYouTubeUrl(url) {
-  return /^(https?:\/\/)?(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/).+/.test(url || '');
+  return /^(https?:\/\/)?(www\.)?(youtube\.com\/(watch\?v=|embed\/|shorts\/|v\/)|youtu\.be\/)[a-zA-Z0-9_-]{11}.*$/.test(url || '');
 }
 
 function validateCompetitionForm({ form, todayDate, isEditMode, initialStartDate }) {
   const errors = {
     form: {},
-    mediaSources: []
+    mediaSources: [],
+    prizes: []
   };
 
   const hasChangedStartDate = !isEditMode || extractDatePart(form.startDate) !== extractDatePart(initialStartDate);
@@ -538,6 +908,14 @@ function validateCompetitionForm({ form, todayDate, isEditMode, initialStartDate
 
   if (!Array.isArray(form.requiredHashtags) || form.requiredHashtags.length === 0) {
     errors.form.requiredHashtags = 'At least one hashtag is required';
+  }
+
+  const allowedSubmissionTypes = Array.isArray(form.allowedSubmissionTypes)
+    ? form.allowedSubmissionTypes.filter(isSupportedSubmissionType)
+    : [];
+
+  if (allowedSubmissionTypes.length === 0) {
+    errors.form.allowedSubmissionTypes = 'Select at least one accepted submission type';
   }
 
   if (!Array.isArray(form.mediaSources) || form.mediaSources.length === 0) {
@@ -561,6 +939,34 @@ function validateCompetitionForm({ form, todayDate, isEditMode, initialStartDate
     errors.mediaSources[index] = sourceErrors;
   });
 
+  const prizes = Array.isArray(form.prizes) ? form.prizes : [];
+  if (prizes.length === 0) {
+    errors.form.prizes = 'Add at least one winner prize';
+  }
+
+  prizes.forEach((prize, index) => {
+    const prizeErrors = {};
+    const title = (prize?.title || '').trim();
+    const cost = Number(prize?.cost || 0);
+
+    if (!title) {
+      prizeErrors.title = 'Prize title is required';
+    }
+
+    if (!Number.isFinite(cost) || cost <= 0) {
+      prizeErrors.cost = 'Prize cost/value must be greater than 0';
+    }
+
+    errors.prizes[index] = prizeErrors;
+  });
+
+  if (prizes.length > 0) {
+    const hasWinnerPrize = prizes.some((prize) => (prize?.tier || 'winner') === 'winner');
+    if (!hasWinnerPrize) {
+      errors.form.prizes = 'At least one winner prize is required';
+    }
+  }
+
   return errors;
 }
 
@@ -583,6 +989,14 @@ function isFormSubmittable({ form, todayDate, isEditMode, initialStartDate }) {
     return false;
   }
 
+  const allowedSubmissionTypes = Array.isArray(form.allowedSubmissionTypes)
+    ? form.allowedSubmissionTypes.filter(isSupportedSubmissionType)
+    : [];
+
+  if (allowedSubmissionTypes.length === 0) {
+    return false;
+  }
+
   const hasChangedStartDate = !isEditMode || extractDatePart(form.startDate) !== extractDatePart(initialStartDate);
   const startDatePart = extractDatePart(form.startDate);
   const endDatePart = extractDatePart(form.endDate);
@@ -596,6 +1010,25 @@ function isFormSubmittable({ form, todayDate, isEditMode, initialStartDate }) {
   }
 
   if (!Array.isArray(form.mediaSources) || form.mediaSources.length === 0) {
+    return false;
+  }
+
+  if (!Array.isArray(form.prizes) || form.prizes.length === 0) {
+    return false;
+  }
+
+  const hasWinnerPrize = form.prizes.some((prize) => (prize?.tier || 'winner') === 'winner');
+  if (!hasWinnerPrize) {
+    return false;
+  }
+
+  const arePrizesValid = form.prizes.every((prize) => {
+    const title = (prize?.title || '').trim();
+    const cost = Number(prize?.cost || 0);
+    return title.length > 0 && Number.isFinite(cost) && cost > 0;
+  });
+
+  if (!arePrizesValid) {
     return false;
   }
 
@@ -709,6 +1142,88 @@ function getEditableMediaSources(competition) {
   }
 
   return [createDefaultMediaSource()];
+}
+
+function getAllowedSubmissionTypesFromCompetition(competition) {
+  const incoming = Array.isArray(competition?.allowedSubmissionTypes)
+    ? competition.allowedSubmissionTypes
+    : [];
+
+  const normalizedIncoming = incoming.filter(isSupportedSubmissionType);
+  if (normalizedIncoming.length > 0) {
+    return Array.from(new Set(normalizedIncoming));
+  }
+
+  const fromSources = Array.isArray(competition?.mediaSources)
+    ? competition.mediaSources
+      .map((source) => source?.type)
+      .filter(isSupportedSubmissionType)
+    : [];
+
+  if (fromSources.length > 0) {
+    return Array.from(new Set(fromSources));
+  }
+
+  return ['full'];
+}
+
+function parsePrizesForEdit(prizes) {
+  if (!Array.isArray(prizes) || prizes.length === 0) {
+    return [createDefaultPrize('winner')];
+  }
+
+  const normalized = prizes.map((prize) => {
+    if (typeof prize === 'string') {
+      return {
+        title: prize,
+        cost: '',
+        description: '',
+        tier: 'winner'
+      };
+    }
+
+    if (prize && typeof prize === 'object') {
+      return {
+        title: prize.title || prize.name || '',
+        cost: prize.cost ?? prize.amount ?? '',
+        description: prize.description || prize.value || '',
+        tier: prize.tier === 'consolation' ? 'consolation' : 'winner'
+      };
+    }
+
+    return createDefaultPrize('winner');
+  });
+
+  return normalized.length > 0 ? normalized : [createDefaultPrize('winner')];
+}
+
+function CollapsibleSection({ title, isOptional = false, defaultOpen = true, children }) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+
+  return (
+    <div style={{ marginTop: 20, marginBottom: 20 }}>
+      <button
+        type="button"
+        className="collapsible-section-header"
+        onClick={() => setIsOpen((prev) => !prev)}
+      >
+        <h3 className="collapsible-section-title">
+          {title}
+          {isOptional && <span className="collapsible-optional-tag">(Optional)</span>}
+        </h3>
+        <svg
+          className={`collapsible-chevron${isOpen ? ' open' : ''}`}
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+        >
+          <path d="M5 7.5L10 12.5L15 7.5" />
+        </svg>
+      </button>
+      {isOpen && <div className="collapsible-section-body">{children}</div>}
+    </div>
+  );
 }
 
 function getSafePrimaryIndex(index, length) {

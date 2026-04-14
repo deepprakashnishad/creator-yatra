@@ -30,7 +30,11 @@ module.exports = {
       match = url.match(/youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/);
       if (match) return match[1];
 
-      // Pattern 4: youtube.com/v/VIDEO_ID
+      // Pattern 4: youtube.com/shorts/VIDEO_ID
+      match = url.match(/youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/);
+      if (match) return match[1];
+
+      // Pattern 5: youtube.com/v/VIDEO_ID
       match = url.match(/youtube\.com\/v\/([a-zA-Z0-9_-]{11})/);
       if (match) return match[1];
 
@@ -47,7 +51,7 @@ module.exports = {
    */
   isValidYoutubeUrl: function(url) {
     if (!url) return false;
-    const youtubeRegex = /^(https?:\/\/)?(www\.)?(youtube\.com\/(watch\?v=|embed\/|v\/)|youtu\.be\/)[a-zA-Z0-9_-]{11}/;
+    const youtubeRegex = /^(https?:\/\/)?(www\.)?(youtube\.com\/(watch\?v=|embed\/|shorts\/|v\/)|youtu\.be\/)[a-zA-Z0-9_-]{11}/;
     return youtubeRegex.test(url);
   },
 

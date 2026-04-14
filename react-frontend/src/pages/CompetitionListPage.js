@@ -7,6 +7,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppNavbar from '../components/AppNavbar';
+import CompetitionCard from '../components/CompetitionCard';
 import { useAuth } from '../context/AuthContext';
 import PermissionGuard from '../components/PermissionGuard';
 import competitionService from '../services/competitionService';
@@ -16,7 +17,7 @@ const PAGE_SIZE = 9;
 
 const CompetitionListPage = () => {
   const navigate = useNavigate();
-  const { user, isAdmin, logout } = useAuth();
+  const { user, isAdmin, logout, isAuthenticated } = useAuth();
   const [competitions, setCompetitions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -162,23 +163,19 @@ const CompetitionListPage = () => {
     navigate('/competitions/new');
   };
 
-  const handleEditCompetition = (event, competitionId) => {
-    event.stopPropagation();
+  const handleEditCompetition = (competitionId) => {
     navigate(`/competitions/${competitionId}/edit`);
   };
 
-  const handleViewSubmissions = (event, competitionId) => {
-    event.stopPropagation();
+  const handleViewSubmissions = (competitionId) => {
     navigate(`/competitions/${competitionId}/submissions`);
   };
 
-  const handleParticipateNow = (event, competitionId) => {
-    event.stopPropagation();
+  const handleParticipateNow = (competitionId) => {
     navigate(`/competitions/${competitionId}?openSubmit=1`);
   };
 
-  const handleViewMediaSources = (event, competitionId) => {
-    event.stopPropagation();
+  const handleViewMediaSources = (competitionId) => {
     navigate(`/reels/${competitionId}`);
   };
 
@@ -187,37 +184,26 @@ const CompetitionListPage = () => {
     navigate('/login');
   };
 
-  const navigationItems = [
-    { label: 'Dashboard', to: '/dashboard', isActive: false },
-    { label: 'Competitions', to: '/competitions', isActive: true }
-  ];
-
-  const getStatusBadgeClass = (status) => {
-    const statusMap = {
-      draft: 'status-draft',
-      active: 'status-active',
-      judging: 'status-judging',
-      completed: 'status-completed',
-      cancelled: 'status-cancelled'
-    };
-    return statusMap[status] || 'status-draft';
-  };
-
-  const formatDate = (timestamp) => {
-    return new Date(timestamp).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
-  };
+  const navigationItems = isAuthenticated
+    ? [
+        { label: 'Home', to: '/', isActive: false },
+        { label: 'Dashboard', to: '/dashboard', isActive: false },
+        { label: 'Competitions', to: '/competitions', isActive: true }
+      ]
+    : [
+        { label: 'Home', to: '/', isActive: false },
+        { label: 'Competitions', to: '/competitions', isActive: true },
+        { label: 'Login', to: '/login', isActive: false }
+      ];
 
   return (
     <div className="competition-list-page">
       <AppNavbar
         user={user}
-        onLogout={handleLogout}
+        onLogout={isAuthenticated ? handleLogout : undefined}
         navigationItems={navigationItems}
-        brandTo="/dashboard"
+        brandTo="/"
+        showUserSection={isAuthenticated}
       />
 
       {/* Page Content */}
@@ -290,128 +276,24 @@ const CompetitionListPage = () => {
                   const isLastCompetition = index === competitions.length - 1;
 
                   return (
-                  <div
-                    key={competition.id}
-                    ref={isLastCompetition ? lastCompetitionElementRef : null}
-                    className={`competition-card theme-${getCardTheme(competition)}`}
-                    onClick={() => handleCompetitionClick(competition.id)}
-                  >
-                    {/* Banner Image */}
-                    {competition.bannerImage ? (
-                      <div className="card-image">
-                        <img src={competition.bannerImage} alt={competition.name} />
-                      </div>
-                    ) : (
-                      <div className="card-image placeholder">
-                        <div className="placeholder-content">
-                          <span className="placeholder-icon">{getCategoryIcon(competition.category)}</span>
-                          <div>
-                            <strong>{formatCategoryLabel(competition.category)}</strong>
-                            <p>Create videos, grow your reach</p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
+                    <div key={competition.id} ref={isLastCompetition ? lastCompetitionElementRef : null}>
+                      <CompetitionCard
+                        competition={competition}
+                        onClick={handleCompetitionClick}
+                        onEdit={handleEditCompetition}
+                        onParticipate={(competitionId) => {
+                          if (!isAuthenticated) {
+                            navigate('/login');
+                            return;
+                          }
 
-                    {/* Card Content */}
-                    <div className="card-content">
-                      <div className="card-header">
-                        <h3>{competition.name}</h3>
-                        <span className={`status-badge ${getStatusBadgeClass(competition.status)}`}>
-                          {competition.status}
-                        </span>
-                      </div>
-
-                      {Number(competition.totalSubmissions || 0) < 20 && (
-                        <div className="momentum-tag">🚀 Early Stage • High Opportunity</div>
-                      )}
-
-                      <p className="card-hook">Create videos using this sound and grow your reach 🚀</p>
-
-                      <div className="benefits-list">
-                        <div className="benefit-item">🏆 Top {competition.shortlistSize || 20} will be shortlisted</div>
-                        <div className="benefit-item">🎯 Multiple submissions allowed</div>
-                        <div className="benefit-item">🔥 Fair chance for new creators</div>
-                      </div>
-
-                      {/* Competition Info */}
-                      <div className="card-info">
-                        <div className="info-item">
-                          <span className="icon">📅</span>
-                          <span>
-                            {formatDate(competition.startDate)} - {formatDate(competition.endDate)}
-                          </span>
-                        </div>
-
-                        <div className="info-item">
-                          <span className="icon">⏳</span>
-                          <span>{getParticipationUrgency(competition.endDate)}</span>
-                        </div>
-                        
-                        {competition.requiredHashtag && (
-                          <div className="info-item">
-                            <span className="icon">#</span>
-                            <span>Use hashtag: {formatHashtag(competition.requiredHashtag)}</span>
-                          </div>
-                        )}
-
-                        {competition.prizes && competition.prizes.length > 0 && (
-                          <div className="info-item">
-                            <span className="icon">🏆</span>
-                            <span>{competition.prizes.length} Prizes</span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Platform Badge */}
-                      {competition.platform && (
-                        <div className="platform-badge">
-                          {competition.platform === 'youtube' && '▶️ YouTube'}
-                          {competition.platform === 'instagram' && '📷 Instagram'}
-                          {competition.platform === 'tiktok' && '🎵 TikTok'}
-                          {competition.platform === 'twitter' && '🐦 Twitter'}
-                        </div>
-                      )}
-
-                      {(competition.status === 'draft' || competition.status === 'active') && canEditCompetition(competition, user, isAdmin) && (
-                        <button
-                          type="button"
-                          className="action-button"
-                          style={{ marginTop: 10 }}
-                          onClick={(event) => handleEditCompetition(event, competition.id)}
-                        >
-                          {competition.status === 'active' ? 'Edit Active Competition' : 'Edit Draft'}
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        className="action-button primary-action"
-                        style={{ marginTop: 10 }}
-                        onClick={(event) => handleParticipateNow(event, competition.id)}
-                      >
-                        🚀 Participate Now
-                      </button>
-
-                      <button
-                        type="button"
-                        className="action-button"
-                        style={{ marginTop: 8 }}
-                        onClick={(event) => handleViewMediaSources(event, competition.id)}
-                      >
-                        View Media Sources
-                      </button>
-
-                      <button
-                        type="button"
-                        className="action-button"
-                        style={{ marginTop: 8 }}
-                        onClick={(event) => handleViewSubmissions(event, competition.id)}
-                      >
-                        View All Submissions
-                      </button>
+                          handleParticipateNow(competitionId);
+                        }}
+                        onViewMediaSources={handleViewMediaSources}
+                        onViewSubmissions={handleViewSubmissions}
+                        canEdit={canEditCompetition(competition, user, isAdmin)}
+                      />
                     </div>
-                  </div>
                   );
                 })}
               </div>
@@ -455,78 +337,6 @@ function canEditCompetition(competition, user, isAdmin) {
   }
 
   return typeof isAdmin === 'function' ? isAdmin() : false;
-}
-
-function getCardTheme(competition) {
-  if (!competition || !competition.category) {
-    return 'video';
-  }
-
-  if (competition.category === 'engagement') {
-    return 'engagement';
-  }
-
-  if (competition.category === 'channel') {
-    return 'channel';
-  }
-
-  if (competition.category === 'custom') {
-    return 'custom';
-  }
-
-  return 'video';
-}
-
-function getCategoryIcon(category) {
-  if (category === 'engagement') {
-    return '🔥';
-  }
-
-  if (category === 'channel') {
-    return '📺';
-  }
-
-  if (category === 'custom') {
-    return '✨';
-  }
-
-  return '🎬';
-}
-
-function formatCategoryLabel(category) {
-  if (!category) {
-    return 'Video Challenge';
-  }
-
-  return category.charAt(0).toUpperCase() + category.slice(1) + ' Challenge';
-}
-
-function getParticipationUrgency(endDate) {
-  const end = Number(endDate || 0);
-  if (!end) {
-    return 'Dates to be announced';
-  }
-
-  const now = Date.now();
-  const diff = end - now;
-  if (diff <= 0) {
-    return 'Competition closed';
-  }
-
-  const days = Math.ceil(diff / (24 * 60 * 60 * 1000));
-  if (days <= 1) {
-    return 'Ends within 24 hours';
-  }
-
-  return `${days} days left to submit`;
-}
-
-function formatHashtag(hashtag) {
-  if (!hashtag) {
-    return '#challenge';
-  }
-
-  return hashtag.startsWith('#') ? hashtag : `#${hashtag}`;
 }
 
 export default CompetitionListPage;
