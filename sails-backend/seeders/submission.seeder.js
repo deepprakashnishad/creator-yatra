@@ -51,6 +51,8 @@ module.exports = {
 
           const scenario = this.getScenarioForEntry(competition, j, perCompetitionPlan);
           const videoUrl = this.buildSeedVideoUrl(competition.id, user.id, j, scenario.type);
+          const parsedVideoId = this.extractSeedVideoId(videoUrl);
+          const seededChannelId = this.buildChannelId(user.id);
 
           const alreadySeeded = await SubmissionModel.findOne({ videoUrl });
           if (alreadySeeded) {
@@ -68,6 +70,12 @@ module.exports = {
               participantSubmissionCountCache
             ),
             videoUrl,
+            videoId: parsedVideoId,
+            channelId: seededChannelId,
+            channelTitle: `Seed Channel ${String(user.id).slice(-4)}`,
+            isOwnerClaimed: true,
+            fraudFlags: [],
+            isSuspicious: false,
             submissionType: scenario.type,
             platform: 'youtube',
             status: scenario.status,
@@ -254,6 +262,16 @@ module.exports = {
   buildVideoId: function(seedText) {
     const normalized = String(seedText || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     return normalized.slice(0, 11).padEnd(11, 'x');
+  },
+
+  extractSeedVideoId: function(url) {
+    const match = String(url || '').match(/youtu\.be\/([a-zA-Z0-9_-]{11})/);
+    return match ? match[1] : this.buildVideoId(url);
+  },
+
+  buildChannelId: function(userId) {
+    const compact = String(userId || '').replace(/[^a-zA-Z0-9]/g, '').slice(-12) || 'seeduser';
+    return `seed-channel-${compact}`;
   },
 
   buildSubmittedAt: function(competition, entryIndex) {

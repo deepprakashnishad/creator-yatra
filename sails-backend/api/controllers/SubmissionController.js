@@ -22,7 +22,7 @@ module.exports = {
    */
   create: async function(req, res) {
     try {
-      const { competitionId, videoUrl, submissionType } = req.body;
+      const { competitionId, videoUrl, submissionType, isOwnerClaimed } = req.body;
       const userId = req.user?.id;
 
       // Validate required fields
@@ -40,6 +40,13 @@ module.exports = {
 
       if (!userId) {
         return res.badRequest({ message: 'User ID is required' });
+      }
+
+      const parsedVideo = await VideoParser.extractYouTubeDetails(videoUrl);
+      if (!parsedVideo || !parsedVideo.videoId || !parsedVideo.channelId) {
+        return res.badRequest({
+          message: 'Invalid video URL. Could not extract video/channel details.'
+        });
       }
 
       const competition = await Competition.findOne({ id: competitionId });
@@ -121,15 +128,20 @@ module.exports = {
         userId,
         participantId: participant.id,
         videoUrl,
-        submissionType
+        submissionType,
+        isOwnerClaimed: Boolean(isOwnerClaimed),
+        parsedVideo
       });
+
+      const isAdminViewer = await checkIsAdmin(userId);
+      const sanitizedSubmission = sanitizeSubmissionVisibility(result.submission, isAdminViewer);
 
       // Determine response based on validation status
       if (result.validation.status === 'valid') {
         return res.ok({
           success: true,
           message: 'Submission created and validated successfully',
-          submission: result.submission,
+          submission: sanitizedSubmission,
           validation: {
             status: 'valid',
             errors: []
@@ -140,7 +152,7 @@ module.exports = {
         return res.ok({
           success: false,
           message: 'Submission created but validation failed',
-          submission: result.submission,
+          submission: sanitizedSubmission,
           validation: {
             status: 'invalid',
             errors: result.validation.errors
@@ -152,15 +164,6 @@ module.exports = {
 
     } catch (error) {
       sails.log.error('Error creating submission:', error);
-
-      if (error.code === 'DUPLICATE_VIDEO_SUBMISSION') {
-        return res.status(409).json({
-          success: false,
-          message: error.message,
-          error: error.message,
-          details: error.details || null
-        });
-      }
 
       return res.serverError({
         success: false,
@@ -177,6 +180,8 @@ module.exports = {
   findOne: async function(req, res) {
     try {
       const { id } = req.params;
+      const userId = req.user?.id;
+      const canViewFraudData = await checkIsAdmin(userId);
 
       const submission = await Submission.findOne({ id })
         .populate('competitionId')
@@ -187,7 +192,7 @@ module.exports = {
         return res.notFound({ message: 'Submission not found' });
       }
 
-      return res.ok({ submission });
+      return res.ok({ submission: sanitizeSubmissionVisibility(submission, canViewFraudData) });
 
     } catch (error) {
       sails.log.error('Error fetching submission:', error);
@@ -205,7 +210,7 @@ module.exports = {
   findByCompetition: async function(req, res) {
     try {
       const { competitionId } = req.params;
-      const { status, isBestOnly } = req.query;
+      const { status, isBestOnly, isSuspicious, fraudFlag } = req.query;
       const userId = req.user?.id;
 
       const competition = await Competition.findOne({ id: competitionId });
@@ -214,6 +219,7 @@ module.exports = {
       }
 
       const canViewAll = await canViewAllSubmissionData(userId, competition);
+      const isAdminViewer = await checkIsAdmin(userId);
       const visibilityType = competition.visibilityMode || 'limited';
 
       if (!canViewAll && competition.status === 'active' && visibilityType === 'hidden') {
@@ -226,7 +232,7 @@ module.exports = {
           .sort('submittedAt DESC');
 
         return res.ok({
-          submissions: ownSubmissions,
+          submissions: sanitizeSubmissionList(ownSubmissions, isAdminViewer),
           count: ownSubmissions.length,
           visibilityType,
           scope: 'own-only'
@@ -245,7 +251,7 @@ module.exports = {
         const merged = mergeSubmissionsById(ownSubmissions, curatedSubmissions);
 
         return res.ok({
-          submissions: merged,
+          submissions: sanitizeSubmissionList(merged, isAdminViewer),
           count: merged.length,
           visibilityType,
           scope: 'limited'
@@ -260,6 +266,14 @@ module.exports = {
 
       if (isBestOnly === 'true') {
         criteria.isBestSubmission = true;
+      }
+
+      if (isAdminViewer && isSuspicious === 'true') {
+        criteria.isSuspicious = true;
+      }
+
+      if (isAdminViewer && fraudFlag) {
+        criteria.fraudFlags = { contains: fraudFlag };
       }
 
       if (!canViewAll && competition.status === 'judging') {
@@ -277,7 +291,7 @@ module.exports = {
         .skip(offset);
 
       return res.ok({
-        submissions,
+        submissions: sanitizeSubmissionList(submissions, isAdminViewer),
         count: submissions.length,
         visibilityType,
         pagination: {
@@ -312,6 +326,7 @@ module.exports = {
       const visibilityType = competition.visibilityMode || 'limited';
       const status = competition.status;
       const canViewAll = await canViewAllSubmissionData(userId, competition);
+      const isAdminViewer = await checkIsAdmin(userId);
 
       const userSubmissions = userId
         ? await Submission.find({
@@ -319,11 +334,10 @@ module.exports = {
           userId
         })
           .sort('submittedAt DESC')
-          .select(['id', 'videoUrl', 'status', 'score', 'submittedAt', 'isBestSubmission', 'submissionType'])
         : [];
 
       const responsePayload = {
-        userSubmissions,
+        userSubmissions: sanitizeSubmissionList(userSubmissions, isAdminViewer),
         curatedSubmissions: [],
         shortlistedSubmissions: [],
         leaderboard: [],
@@ -338,7 +352,7 @@ module.exports = {
         }
 
         if (visibilityType === 'limited' && !canViewAll) {
-          responsePayload.curatedSubmissions = await getCuratedSubmissions(competitionId);
+          responsePayload.curatedSubmissions = sanitizeSubmissionList(await getCuratedSubmissions(competitionId), isAdminViewer);
           return res.ok(responsePayload);
         }
 
@@ -346,11 +360,11 @@ module.exports = {
         const limit = Math.min(parseInt(req.query.limit, 10) || 20, 100);
         const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
-        responsePayload.curatedSubmissions = await Submission.find({ competitionId })
+        responsePayload.curatedSubmissions = sanitizeSubmissionList(await Submission.find({ competitionId })
           .populate('userId')
           .sort('submittedAt DESC')
           .limit(limit)
-          .skip(offset);
+          .skip(offset), isAdminViewer);
         responsePayload.pagination = {
           limit,
           offset
@@ -371,7 +385,7 @@ module.exports = {
           .sort('score DESC')
           .limit(shortlistSize);
 
-        responsePayload.shortlistedSubmissions = shortlisted;
+        responsePayload.shortlistedSubmissions = sanitizeSubmissionList(shortlisted, isAdminViewer);
         responsePayload.leaderboard = shortlisted.slice(0, partialLimit).map((submission, index) => ({
           submissionId: submission.id,
           userId: submission.userId?.id || submission.userId,
@@ -396,13 +410,13 @@ module.exports = {
             .sort('score DESC')
         ]);
 
-        responsePayload.curatedSubmissions = allSubmissions;
-        responsePayload.shortlistedSubmissions = await Submission.find({
+        responsePayload.curatedSubmissions = sanitizeSubmissionList(allSubmissions, isAdminViewer);
+        responsePayload.shortlistedSubmissions = sanitizeSubmissionList(await Submission.find({
           competitionId,
           status: 'shortlisted'
         })
           .populate('userId')
-          .sort('score DESC');
+          .sort('score DESC'), isAdminViewer);
 
         responsePayload.leaderboard = leaderboardSource.map((submission, index) => ({
           submissionId: submission.id,
@@ -443,8 +457,10 @@ module.exports = {
         userId
       }).sort('submittedAt DESC');
 
+      const isAdminViewer = await checkIsAdmin(userId);
+
       return res.ok({
-        submissions,
+        submissions: sanitizeSubmissionList(submissions, isAdminViewer),
         count: submissions.length
       });
 
@@ -607,6 +623,8 @@ module.exports = {
       const { competitionId } = req.params;
       const limit = parseInt(req.query.limit) || 50;
       const offset = parseInt(req.query.offset) || 0;
+      const userId = req.user?.id;
+      const isAdminViewer = await checkIsAdmin(userId);
 
       // Validate competition exists
       const competition = await Competition.findOne({ id: competitionId });
@@ -643,6 +661,9 @@ module.exports = {
           email: submission.userId?.email
         },
         videoUrl: submission.videoUrl,
+        channelTitle: submission.channelTitle || '',
+        isSuspicious: Boolean(submission.isSuspicious),
+        fraudFlags: isAdminViewer ? (submission.fraudFlags || []) : undefined,
         score: submission.score,
         derivedMetrics: submission.derivedMetrics,
         stats: submission.stats,
@@ -753,6 +774,9 @@ module.exports = {
           email: submission.userId?.email
         },
         videoUrl: submission.videoUrl,
+        channelTitle: submission.channelTitle || '',
+        isSuspicious: Boolean(submission.isSuspicious),
+        fraudFlags: isAdmin ? (submission.fraudFlags || []) : undefined,
         score: submission.score,
         derivedMetrics: submission.derivedMetrics,
         stats: submission.stats,
@@ -864,6 +888,7 @@ async function getCuratedSubmissions(competitionId) {
     }
 
     const scoreItem = highScore[i];
+
     if (scoreItem && !seen.has(scoreItem.id)) {
       mixed.push(scoreItem);
       seen.add(scoreItem.id);
@@ -883,4 +908,24 @@ async function getCuratedSubmissions(competitionId) {
 
   const limit = Math.min(10, Math.max(5, randomized.length >= 5 ? 8 : randomized.length));
   return randomized.slice(0, limit);
+}
+
+function sanitizeSubmissionVisibility(submission, canViewFraudData) {
+  if (!submission || canViewFraudData) {
+    return submission;
+  }
+
+  const sanitized = { ...submission };
+  delete sanitized.fraudFlags;
+  return sanitized;
+}
+
+function sanitizeSubmissionList(submissions, canViewFraudData) {
+  if (!Array.isArray(submissions)) {
+    return submissions;
+  }
+
+  return submissions.map(function(submission) {
+    return sanitizeSubmissionVisibility(submission, canViewFraudData);
+  });
 }

@@ -58,6 +58,18 @@ module.exports.bootstrap = async function() {
     await submissionCollection.createIndex({ competitionId: 1 });
     await submissionCollection.createIndex({ userId: 1 });
     await submissionCollection.createIndex({ participantId: 1 });
+    await submissionCollection.createIndex({ channelId: 1 });
+    await submissionCollection.createIndex({ isSuspicious: 1 });
+    await submissionCollection.createIndex({ fraudFlags: 1 });
+    await submissionCollection.createIndex(
+      { competitionId: 1, videoId: 1 },
+      {
+        unique: true,
+        partialFilterExpression: {
+          isSuspicious: { $ne: true }
+        }
+      }
+    );
     await submissionCollection.createIndex({ isBestSubmission: 1 });
     await submissionCollection.createIndex({ competitionId: 1, isBestSubmission: 1 });
     await submissionCollection.createIndex({ status: 1, score: -1 });

@@ -274,6 +274,18 @@ function normalizeCompetitionPayload(body) {
 function applyStatusBasedUpdateRules(existingCompetition, incomingPayload, userIsAdmin) {
   const payload = { ...(incomingPayload || {}) };
 
+  const nextStatus = Object.prototype.hasOwnProperty.call(payload, 'status')
+    ? payload.status
+    : existingCompetition.status;
+
+  const nextMediaSources = Object.prototype.hasOwnProperty.call(payload, 'mediaSources')
+    ? payload.mediaSources
+    : existingCompetition.mediaSources;
+
+  if (nextStatus === 'active' && !hasAtLeastOneValidMediaSource(nextMediaSources)) {
+    throw invalidUpdateError('Competition cannot be active without at least one valid media source');
+  }
+
   if (Object.prototype.hasOwnProperty.call(payload, 'status') && payload.status !== existingCompetition.status) {
     const nextStatus = payload.status;
 
@@ -392,6 +404,21 @@ function mediaSourceSignature(source) {
     source.url || '',
     source.type || ''
   ].join('|');
+}
+
+function hasAtLeastOneValidMediaSource(mediaSources) {
+  if (!Array.isArray(mediaSources) || mediaSources.length < 1) {
+    return false;
+  }
+
+  return mediaSources.some(function(source) {
+    return source &&
+      typeof source === 'object' &&
+      typeof source.platform === 'string' &&
+      source.platform.trim().length > 0 &&
+      typeof source.url === 'string' &&
+      source.url.trim().length > 0;
+  });
 }
 
 function invalidUpdateError(message) {

@@ -45,6 +45,12 @@ module.exports = {
       allowNull: true
     },
 
+    // Soft ownership tracking for first validated submission channel.
+    primaryChannelId: {
+      type: 'string',
+      allowNull: true
+    },
+
     // Google OAuth ID
     googleId: {
       type: 'string',

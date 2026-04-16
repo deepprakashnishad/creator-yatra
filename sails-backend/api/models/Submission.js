@@ -37,6 +37,43 @@ module.exports = {
       required: true
     },
 
+    // Normalized video identifier extracted from source URL.
+    videoId: {
+      type: 'string',
+      required: true
+    },
+
+    // Source channel identifier.
+    channelId: {
+      type: 'string',
+      required: true
+    },
+
+    // Display name of channel at the time of submission.
+    channelTitle: {
+      type: 'string',
+      allowNull: true
+    },
+
+    // User declares ownership/authorization for the submitted content.
+    isOwnerClaimed: {
+      type: 'boolean',
+      defaultsTo: false
+    },
+
+    // Fraud/suspicion annotations for manual review.
+    fraudFlags: {
+      type: 'json',
+      columnType: 'array',
+      defaultsTo: []
+    },
+
+    // Quick boolean derived from fraudFlags.
+    isSuspicious: {
+      type: 'boolean',
+      defaultsTo: false
+    },
+
     // Type of submitted content
     submissionType: {
       type: 'string',
@@ -65,7 +102,7 @@ module.exports = {
     // Platform
     platform: {
       type: 'string',
-      isIn: ['youtube'],
+      isIn: ['youtube', 'instagram', 'tiktok', 'twitter'],
       defaultsTo: 'youtube'
     },
 
@@ -127,14 +164,14 @@ module.exports = {
   /**
    * Recommended Indexes (create in bootstrap.js or migration):
    * 
-   * 1. db.submission.createIndex({ competitionId: 1 })
-   * 2. db.submission.createIndex({ userId: 1 })
-   * 3. db.submission.createIndex({ participantId: 1 })
-   * 4. db.submission.createIndex({ isBestSubmission: 1 })
-   * 5. db.submission.createIndex({ competitionId: 1, isBestSubmission: 1 })
-   * 6. db.submission.createIndex({ status: 1, score: -1 })
-  * 7. db.submission.createIndex({ competitionId: 1, score: -1 })
-  * 8. db.submission.createIndex({ competitionId: 1, submittedAt: -1 })
+  * 1. db.submission.createIndex({ competitionId: 1 })
+  * 2. db.submission.createIndex({ userId: 1 })
+  * 3. db.submission.createIndex({ participantId: 1 })
+  * 4. db.submission.createIndex({ isBestSubmission: 1 })
+  * 5. db.submission.createIndex({ competitionId: 1, isBestSubmission: 1 })
+  * 6. db.submission.createIndex({ status: 1, score: -1 })
+  * 7. db.submission.createIndex({ competitionId: 1, videoId: 1 })
+  * 8. db.submission.createIndex({ channelId: 1 })
    */
 
   // Lifecycle callbacks

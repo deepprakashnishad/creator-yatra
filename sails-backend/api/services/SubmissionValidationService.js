@@ -191,31 +191,26 @@ module.exports = {
    * @returns {Object} Created submission with validation results
    */
   validateAndCreateSubmission: async function(data) {
-    const { competitionId, userId, participantId, videoUrl, submissionType } = data;
+    const {
+      competitionId,
+      userId,
+      participantId,
+      videoUrl,
+      submissionType,
+      isOwnerClaimed,
+      parsedVideo
+    } = data;
 
     try {
-      // Prevent duplicate video submissions in the same competition.
-      const incomingVideoId = YouTubeService.extractVideoId(videoUrl);
-      if (incomingVideoId) {
-        const duplicateSubmission = await findDuplicateSubmissionByVideoId(competitionId, incomingVideoId);
-        if (duplicateSubmission) {
-          throw createSubmissionError(
-            'DUPLICATE_VIDEO_SUBMISSION',
-            'This video has already been submitted for this competition. Please submit a different video.',
-            {
-              competitionId,
-              videoId: incomingVideoId,
-              duplicateSubmissionId: duplicateSubmission.id
-            },
-            409
-          );
-        }
-      }
-
-      // Get competition details to retrieve required hashtag
+      // Get competition details for validation checks.
       const competition = await Competition.findOne({ id: competitionId });
       if (!competition) {
         throw new Error('Competition not found');
+      }
+
+      const normalizedVideo = parsedVideo || {};
+      if (!normalizedVideo.videoId || !normalizedVideo.channelId) {
+        throw new Error('Unable to extract required video/channel information from URL');
       }
 
       const allowedSubmissionTypes = getAllowedSubmissionTypes(competition);
@@ -233,6 +228,19 @@ module.exports = {
           maxDuration: competition.maxDuration || null
         }
       );
+
+      const fraudFlags = await FraudDetectionService.analyzeSubmission({
+        competitionId,
+        userId,
+        videoId: normalizedVideo.videoId,
+        channelId: normalizedVideo.channelId,
+        videoTitle: normalizedVideo.title,
+        videoDescription: normalizedVideo.description,
+        videoPublishedAt: normalizedVideo.publishedAt,
+        isOwnerClaimed: Boolean(isOwnerClaimed)
+      }, userId);
+
+      const hasFraudFlags = Array.isArray(fraudFlags) && fraudFlags.length > 0;
 
       // Fetch channel subscriber count if video details are available
       let subscriberCount = 0;
@@ -274,12 +282,28 @@ module.exports = {
         participantId,
         submissionNumber,
         videoUrl,
+        videoId: normalizedVideo.videoId,
+        channelId: normalizedVideo.channelId,
+        channelTitle: normalizedVideo.channelTitle || null,
+        isOwnerClaimed: Boolean(isOwnerClaimed),
+        fraudFlags,
+        isSuspicious: hasFraudFlags,
         submissionType,
-        platform: 'youtube',
+        platform: normalizedVideo.platform || 'youtube',
         status: validation.status,
         validationErrors: validation.errors,
         stats: stats
       }).fetch();
+
+      // Soft ownership mapping: set primaryChannelId on first valid submission only.
+      if (validation.status === 'valid') {
+        const user = await User.findOne({ id: userId }).select(['id', 'primaryChannelId']);
+        if (user && !user.primaryChannelId) {
+          await User.updateOne({ id: userId }).set({
+            primaryChannelId: normalizedVideo.channelId
+          });
+        }
+      }
 
       // If submission is valid, calculate score
       if (validation.status === 'valid' && validation.videoDetails) {
@@ -479,32 +503,4 @@ function getAllowedSubmissionTypes(competition) {
   }
 
   return Array.from(new Set(types));
-}
-
-async function findDuplicateSubmissionByVideoId(competitionId, incomingVideoId) {
-  const candidates = await Submission.find({
-    competitionId,
-    videoUrl: { contains: incomingVideoId }
-  }).select(['id', 'videoUrl']);
-
-  if (!Array.isArray(candidates) || candidates.length === 0) {
-    return null;
-  }
-
-  for (const submission of candidates) {
-    const existingVideoId = YouTubeService.extractVideoId(submission.videoUrl);
-    if (existingVideoId && existingVideoId === incomingVideoId) {
-      return submission;
-    }
-  }
-
-  return null;
-}
-
-function createSubmissionError(code, message, details, statusCode) {
-  const error = new Error(message);
-  error.code = code;
-  error.details = details;
-  error.statusCode = statusCode || 400;
-  return error;
 }
